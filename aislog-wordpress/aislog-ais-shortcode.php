@@ -5,11 +5,16 @@ namespace PDJR\AisLogAisShortcode;
 /**********************************************************************
  * aislog-ais-shortcode.php (c) 2026 Paul Reeve
  * WordPress plugin implements [ais url='...'] shortcode.
+ * 
+ * Renders AIS log data as a collection of Leaflet shortcodes showing
+ * vessel position and movement. 
  */
 
-$post_discard_attachments = array('application/json');
+// Address of the OpenStreetMap reverse lookup service.
 $nominatum_url = 'https://nominatim.openstreetmap.org/reverse?';
+// Address properties in the order in which they should be returned.
 $nominatum_address_properties = array('hamlet', 'village', 'suburb', 'city_district', 'town', 'municipality', 'city');
+// AIS position report properties that should not be displayed.
 $ais_decoder_overrides = array('timestamp' => null,'type' => null, 'repeat' => null, 'mmsi' => null, 'accuracy' => null);
 
 class SimpleAisDecoder {
