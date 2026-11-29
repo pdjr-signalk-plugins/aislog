@@ -19,7 +19,7 @@ TS="/usr/bin/ts %Y%m%dT%H%M%S"
 
 MY_NAME=$(${BASENAME} ${0})
 
-ATTACHMENTS=("http://192.168.1.1:3000/signalk/v1/api/vessels/self/tanks/;tanks" "http://192.168.1.1:3000/signalk/v1/api/vessels/self/electrical/batteries/;batteries" "http://192.168.1.1:3000/signalk/v1/api/vessels/self/electrical/solar/;solar")
+ATTACHMENTS=("http://192.168.1.1:3000/signalk/v1/api/vessels/self/tanks/;tanks" "http://192.168.1.1:3000/signalk/v1/api/vessels/self/electrical/batteries/;batteries" "http://192.168.1.1:3000/signalk/v1/api/vessels/self/electrical/solar/;solar" "https://vrmapi.victronenergy.com/v2/installations/126908/stats?type=kwh&interval=days;consumption;72cda2be7d504e07ae9a9d4f585d19a15b2b7eaf2d76e97ec864e71b55b41f76")
 CONFIGURE=no
 DEBUG=no
 PORT=12345
@@ -118,19 +118,26 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
     # Generate end-of-day file attachments
     if [[ ${#ATTACHMENTS[@]} -gt 0 ]] ; then
       for ((i = 0; i < ${#ATTACHMENTS[@]}; i++)) ; do
-        if [[ "${ATTACHMENTS[${i}]}" =~ ^(http.*)\;(.*)$ ]] ; then
-          url=${BASH_REMATCH[1]}
-          ext=${BASH_REMATCH[2]}
-          printf -v aname "/tmp/%s.%s" ${LOG_DATE} ${ext}
-          ${CURL} -s -o "${aname}" "${url}"
+        IFS=';' read -ra ATTACHMENT_PARTS <<< "${ATTACHMENTS[${i}]}"
+        if [ -n "${ATTACHMENT_PARTS[0]}" ] && [ -n "${ATTACHMENT_PARTS[1]}" ] ; then
+          if [[ ${ATTACHMENT_PARTS[0]} = http* ]] ; then
+            aname="/tmp/${LOG_DATE}.${ATTACHMENT_PARTS[1]}"     
+            command="${CURL} -s --request GET -o '${aname}' --url '${ATTACHMENT_PARTS[0]}'"
+            if [ -n "${ATTACHMENT_PARTS[2]}" ] ; then
+              command="${command} --header 'x-authorisation: Token ${ATTACHMENT_PARTS[2]}'"
+            fi
+            ${command}
+          else
+            aname=${ATTACHMENTS[${i}]}
+          fi
+          if [ -e "${aname}" ] ; then
+            LOG_ATTACHMENT_CLAUSE="${LOG_ATTACHMENT_CLAUSE} --file-attach ${aname}" ; 
+          else
+            echo "${MY_NAME}[$$]: skipping unavailable/unobtainable attachment (${ATTACHMENTS[${i}]})"
+          fi
         else
-          aname=${ATTACHMENTS[${i}]}
+          echo "${MY_NAME}[$$]: skipping bad attachment clause (${ATTACHMENTS[${i}]})"
         fi            
-        if [ -e "${aname}" ] ; then
-          LOG_ATTACHMENT_CLAUSE="${LOG_ATTACHMENT_CLAUSE} --file-attach ${aname}" ; 
-        else
-          echo "${MY_NAME}[$$]: skipping unavailable attachment (${ATTACHMENTS[${i}]})"
-        fi
       done
     fi
 

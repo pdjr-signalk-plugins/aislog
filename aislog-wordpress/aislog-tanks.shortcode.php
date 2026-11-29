@@ -9,7 +9,7 @@ namespace PDJR\AisLogTanksShortcode;
 
 function render_tanks_attachment($url) {
   $retval="";
-  $retval .= "<div id='log-tanks' style='display: flex; flex-direction: column; width: 100%; background: #e0e0e0; margin-top: 20px;'>\n";
+  $retval .= "<div id='aislog-tanks' style='display: flex; flex-direction: column; width: 100%; background: #e0e0e0; margin-top: 20px;'>\n";
   if ($json = json_decode(file_get_contents($url), true)) {
     foreach ($json as $tanktype => $tankids) {
       foreach ($tankids as $tankid => $tank) {
