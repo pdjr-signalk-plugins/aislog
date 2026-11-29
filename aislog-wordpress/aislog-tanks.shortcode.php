@@ -15,7 +15,7 @@ function render_tanks_attachment($url) {
         if (array_key_exists('currentLevel', $tank)) {
           $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
           $retval .= "<div style='flex: 0.5;'>Tank {$tankid} ({$tanktype})</div>\n";
-          $retval .= "<div style='flex: 0.5;'>" . round($tank['currentLevel']['value'] * 100) . "%</div>\n";
+          $retval .= sprintf("<div style='flex: 0.5;'>%d %%</div>\n", ($tank['currentLevel']['value'] * 100));
           $retval .= "</div>\n";
         }
       }

@@ -10,7 +10,7 @@ namespace PDJR\AisLogConsumptionShortcode;
 function render_attachment($url) {
   $retval=["", []];
   if ($json = json_decode(file_get_contents($url), true)) {
-    if ((array_key_exists('totals', $json)) && (array_key_exists('kwh', $battery['totals']))) {
+    if ((array_key_exists('totals', $json)) && (array_key_exists('kwh', $json['totals']))) {
       $retval[0] .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
       $retval[0] .= sprintf("<div style='flex: 0.5;'>%s</div>\n", "Power consumption");
 	    $retval[0] .= sprintf("<div style='flex: 0.5;'>%0.2f kWh</div>\n", $json['totals']['kwh']);

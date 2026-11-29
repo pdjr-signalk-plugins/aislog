@@ -14,7 +14,7 @@ function render_attachment($url) {
       if ((array_key_exists('capacity', $battery)) && (array_key_exists('stateOfCharge', $battery['capacity']))) {
         $retval[0] .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
         $retval[0] .= sprintf("<div style='flex: 0.5;'>Battery %d</div>\n", $batteryId);
-	      $retval[0] .= sprintf("<div style='flex: 0.5;'>%d %</div>\n", $battery['capacity']['stateOfCharge']['value'] * 100);
+	$retval[0] .= sprintf("<div style='flex: 0.5;'>%d %%</div>\n", ($battery['capacity']['stateOfCharge']['value'] * 100));
         $retval[0] .= "</div>\n";
       }
     }
