@@ -9,7 +9,6 @@ namespace PDJR\AisLogSolarShortcode;
 
 function render_solar_attachment($url) {
   $retval = "";
-  $retval .= "<div id='aislog-solar' style='display: flex; flex-direction: column; width: 100%; background: #e0e0e0; margin-top: 20px;'>\n";
   if ($json = json_decode(file_get_contents($url), true)) {
     $totalYield = 0;
     foreach ($json as $solarId => $solar) {
@@ -29,15 +28,13 @@ function render_solar_attachment($url) {
       }
     }
   }
-  $retval .= "</div>\n";
   return($retval);
 }
 
 function shortcode($atts, $content = null) {
-  $retval = "";
-  if ($atts['url']) {
-    $retval = render_solar_attachment($atts['url']);
-  }
+  $retval = "<div id='aislog-solar' style='display: flex; flex-direction: column; width: 100%; background: #e0e0e0; margin-top: 20px;'>\n";
+  if ($atts['url']) $retval .= render_solar_attachment($atts['url']);
+  $retval .= "</div>\n";
   return($retval);
 }
 

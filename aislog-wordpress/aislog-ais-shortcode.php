@@ -260,12 +260,13 @@ function render_ais_attachment($url) {
 }
 
 function shortcode($atts, $content = null) {
-  $retval = "";
+  $retval = "<div id='aislog-ais' style='display: flex; flex-direction: column; width: 100%; background: #e0e0e0; margin-top: 20px;'>\n";
   if ($atts['url']) {
     $decoded = render_ais_attachment($atts['url']);
     $retval .= do_shortcode($decoded[0]);
     wp_add_post_tags(get_the_ID(), $decoded[1]);
   }
+  $retval .= "</div>\n";
   return($retval);
 }
 

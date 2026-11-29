@@ -23,3 +23,7 @@ is attached to the outgoing email alongside the AIS log.
 a daily log of AIS position reports and other data and creates from
 them a blog post that presents the accumulated data in a meaningful
 way.
+
+# Author
+
+Paul Reeve <preeve_at_pdjr_dot_eu>
