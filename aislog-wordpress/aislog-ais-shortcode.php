@@ -220,16 +220,14 @@ function render_log_item_popup($log_item) {
   return($retval);
 }
 
-function render_ais_attachment($url) {
-  global $ais_decoder_overrides;
-  $retval = ["", []];
-  $log = SimpleAisDecoder::decode_file($url, $ais_decoder_overrides);
+function render_leaflet_map($log) {
+  $retval = "";
   if (count($log) > 0) {
     if (count($log) == 1) { // One log entry means moored
-      $retval[0] = "[leaflet-map lat={$log[0]['ais']['lat']['value']} lng={$log[0]['ais']['lon']['value']} zoom=13]\n";
+      $retval .= "[leaflet-map lat={$log[0]['ais']['lat']['value']} lng={$log[0]['ais']['lon']['value']} zoom=13]\n";
     } else { // Otherwise must be cruising
-      $retval[0] = "[leaflet-map fitbounds]\n";
-      $retval[0] .= "[leaflet-line latlngs='" . join(";", array_map(fn($value): string => $value['ais']['lat']['value'] . "," . $value['ais']['lon']['value'], $log)) . "']\n";
+      $retval .= "[leaflet-map fitbounds]\n";
+      $retval .= "[leaflet-line latlngs='" . join(";", array_map(fn($value): string => $value['ais']['lat']['value'] . "," . $value['ais']['lon']['value'], $log)) . "']\n";
     }
 
     // Add a marker for every moored position.
@@ -238,35 +236,49 @@ function render_ais_attachment($url) {
       foreach ($moored_log as $log_item) {
         $marker_props = "svg iconsize='18,12' background='" . array('#7f7f7f','#007f00','#00007f')[$log_item['ais']['smi']['value']] . "'";
         $popup = "<b>" . (new \DateTimeImmutable($log_item['timestamp']))->format('H:i:s') . "</b>" . render_log_item_popup($log_item);
-        $retval[0] .= "[leaflet-marker {$marker_props} lat={$log[0]['ais']['lat']['value']} lng={$log[0]['ais']['lon']['value']}]{$popup}[/leaflet-marker]\n";
+        $retval .= "[leaflet-marker {$marker_props} lat={$log[0]['ais']['lat']['value']} lng={$log[0]['ais']['lon']['value']}]{$popup}[/leaflet-marker]\n";
       }
-
-      // Reverse geo-lookup to get start and stop place names
-      $start = null; $end = null; $subhead = null; $tags = array();
-      $start = nominatum_query($moored_log[0]['ais']['lat']['value'], $moored_log[0]['ais']['lon']['value']);
-      if ($start != null) $retval[1][] = $start;
-      $subhead = ($start != null)?$start:"{$moored_log[0]['ais']['lat']['value']},{$moored_log[0]['ais']['lon']['value']}";
-      if (count($moored_log) > 1) {
-        $end = nominatum_query($moored_log[count($moored_log)-1]['ais']['lat']['value'], $moored_log[count($moored_log)-1]['ais']['lon']['value']);
-        if ($end != null) $retval[1][] = $end;
-        $subhead .= " to " . ($end != null)?$end:"{$moored_log[count($moored_log)-1]['ais']['lat']['value']},{$moored_log[count($moored_log)-1]['ais']['lon']['value']}";
-      }
-      $retval[0] = "<h2>{$subhead}</h2><p>" . $retval[0];
     }
-    $retval[0] .= render_log_abstract($moored_log);
   }
   return($retval);
+}
 
+function get_start_stop_places($log) {
+  $retval = [ null, null ];
+  $moored_log = array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); });
+  
+  $retval[0] = nominatum_query($moored_log[0]['ais']['lat']['value'], $moored_log[0]['ais']['lon']['value']);
+  if ($retval[0] == null) $retval[0] = "{$moored_log[0]['ais']['lat']['value']},{$moored_log[0]['ais']['lon']['value']}";
+    
+  if (count($moored_log) > 1) {
+    $retval[1] = nominatum_query($moored_log[count($moored_log)-1]['ais']['lat']['value'], $moored_log[count($moored_log)-1]['ais']['lon']['value']);
+    if ($retval[1] == null) $retval[1] = "{$moored_log[count($moored_log)-1]['ais']['lat']['value']},{$moored_log[count($moored_log)-1]['ais']['lon']['value']}";
+  }
+  return($retval);
 }
 
 function shortcode($atts, $content = null) {
-  $retval = "";//"<div id='aislog-ais' style='display: flex; flex-direction: column; width: 100%; background: #e0e0e0; margin-top: 20px;'>\n";
+  global $ais_decoder_overrides;
+  $retval = "<div id='aislog-ais'>\n";
+
   if ($atts['url']) {
-    $decoded = render_ais_attachment($atts['url']);
-    $retval .= do_shortcode($decoded[0]);
-    wp_add_post_tags(get_the_ID(), $decoded[1]);
+    $log = SimpleAisDecoder::decode_file($url, $ais_decoder_overrides);
+    if ($log) {
+      $startstop = get_start_stop_places($log);
+      $retval .= sprintf("<h2>%s%s%s</h2>\n", $startstop[0], ($startstop[1])?" to ":"", ($startstop[1])?$startstop[1]:"");
+
+      retval .= "<div id='aislog-ais-map'>\n";
+      retval .= do_shortcode(render_leaflet_map($log));
+      retval .= "</div>\n";
+
+      $retval .= "<div id='aislog-ais-table' style='display: flex; flex-direction: column; width: 100%; background: #e0e0e0; margin-top: 20px;'>\n";
+      $retval .= render_log_abstract($log);
+      $retval .= "</div>\n"
+
+      wp_add_post_tags(get_the_ID(), $decoded[1]);
+    }
   }
-  $retval .= "";//"</div>\n";
+  $retval .= "</div>\n";
   return($retval);
 }
 
