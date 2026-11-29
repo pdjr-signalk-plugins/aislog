@@ -262,20 +262,20 @@ function shortcode($atts, $content = null) {
   $retval = "<div id='aislog-ais'>\n";
 
   if ($atts['url']) {
-    $log = SimpleAisDecoder::decode_file($url, $ais_decoder_overrides);
+    $log = SimpleAisDecoder::decode_file($atts['url'], $ais_decoder_overrides);
     if ($log) {
       $startstop = get_start_stop_places($log);
-      $retval .= sprintf("<h2>%s%s%s</h2>\n", $startstop[0], ($startstop[1])?" to ":"", ($startstop[1])?$startstop[1]:"");
+      $retval .= sprintf("<h2>%s%s%s</h2>\n", $startstop[0], (($startstop[1])?" to ":""), (($startstop[1])?$startstop[1]:""));
 
-      retval .= "<div id='aislog-ais-map'>\n";
-      retval .= do_shortcode(render_leaflet_map($log));
-      retval .= "</div>\n";
+      $retval .= "<div id='aislog-ais-map'>\n";
+      $retval .= do_shortcode(render_leaflet_map($log));
+      $retval .= "</div>\n";
 
-      $retval .= "<div id='aislog-ais-table' style='display: flex; flex-direction: column; width: 100%; background: #e0e0e0; margin-top: 20px;'>\n";
+      $retval .= "<div id='aislog-ais-table'>\n";
       $retval .= render_log_abstract($log);
-      $retval .= "</div>\n"
+      $retval .= "</div>\n";
 
-      wp_add_post_tags(get_the_ID(), $decoded[1]);
+      wp_add_post_tags(get_the_ID(), $startstop);
     }
   }
   $retval .= "</div>\n";
