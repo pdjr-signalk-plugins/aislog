@@ -104,11 +104,12 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
     WP_TAGS="ais,day,${LOG_DATE},${LOG_MONTH},${LOG_YEAR}"
 
     EMAIL_SUBJECT="${LOG_PRETTY_DAY}"
-    EMAIL_BODY=$(printf "date: ${LOG_DATE}\ntags: ${WP_TAGS},\n\n")
+    printf -v EMAIL_BODY "tags: %s\n\n" "${WP_TAGS}"
 
     # Generate log file attachment
-    LOG_ATTACHMENT_="/tmp/${LOG_DATE}.ais"
-    LOG_ATTACHMENT_CLAUSE="--file-attach ${LOG_ATTACHMENT_}"
+    LOG_ATTACHMENT="/tmp/${LOG_DATE}.ais"
+    echo ${LOG[@]} > "${LOG_ATTACHMENT}"
+    LOG_ATTACHMENT_CLAUSE="--file-attach ${LOG_ATTACHMENT}"
 
     # Generate end-of-day file attachments
     if [[ ${#ATTACHMENTS[@]} -gt 0 ]] ; then
@@ -120,7 +121,6 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
             if [ -z ${ATTACHMENT_PARTS[2]} ] ; then
               ${CURL} -s -o "${aname}" --url "${ATTACHMENT_PARTS[0]}"
             else
-              echo ${ATTACHMENT_PARTS[2]}
               ${CURL} -s -o "${aname}" --url "${ATTACHMENT_PARTS[0]}" --header "x-authorization: Token ${ATTACHMENT_PARTS[2]}"
             fi
           else
@@ -139,7 +139,7 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
 
     ${MIMECONSTRUCT} --to "${RECIPIENT}" --subject "${EMAIL_SUBJECT}" --encoding 8bit --string "${EMAIL_BODY}" ${LOG_ATTACHMENT_CLAUSE}
     
-    [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: uploading log with ${LOG_ATTACHMENT_CLAUSE}"
+    [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: uploading ${EMAIL_BODY} log with ${LOG_ATTACHMENT_CLAUSE}"
 
     LOG=()
     LOG_DAY=${MSG_DAY}
