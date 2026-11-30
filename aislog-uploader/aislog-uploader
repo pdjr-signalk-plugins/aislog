@@ -116,12 +116,12 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
     # Generate log file attachment
     LOG_ATTACHMENT="${MY_TMPDIR}/${LOG_DATE}.ais"
     echo ${LOG[@]} > "${LOG_ATTACHMENT}"
-    CURRENT_ATTACHMENTS=( "${LOG_ATTACHMENT}" "${ATTACHMENTS[@]}" )
+    LOG_ATTACHMENT_CLAUSE="--file-attach ${LOG_ATTACHMENT}"
 
     # Generate end-of-day file attachments
-    if [[ ${#CURRENT_ATTACHMENTS[@]} -gt 0 ]] ; then
-      for ((i = 0; i < ${#CURRENT_ATTACHMENTS[@]}; i++)) ; do
-        IFS=';' read -ra ATTACHMENT_PARTS <<< "${CURRENT_ATTACHMENTS[${i}]}"
+    if [[ ${#ATTACHMENTS[@]} -gt 0 ]] ; then
+      for ((i = 0; i < ${#ATTACHMENTS[@]}; i++)) ; do
+        IFS=';' read -ra ATTACHMENT_PARTS <<< "${ATTACHMENTS[${i}]}"
         if [ -n "${ATTACHMENT_PARTS[0]}" ] ; then
           if [[ ${ATTACHMENT_PARTS[0]} = http* ]] ; then
             if [ -n "${ATTACHMENT_PARTS[1]}" ] ; then
@@ -135,7 +135,7 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
               echo "${MY_NAME}[$$]: skipping attachment with missing type (${aname})"
             fi
           else
-            aname=${CURRENT_ATTACHMENTS[${i}]}
+            aname=${ATTACHMENTS[${i}]}
           fi
           if [ -e "${aname}" ] ; then
             LOG_ATTACHMENT_CLAUSE="${LOG_ATTACHMENT_CLAUSE} --file-attach ${aname}" ; 
