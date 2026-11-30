@@ -139,20 +139,20 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
             echo "${MY_NAME}[$$]: skipping attachment with missing type (${aname})"
           fi
         else
-          ${CP} ${attachment} "${MY_TMPDIR}/$(${BASENAME} ${attachment})"
+          ${CP} ${attachment} "${MY_TMPDIR}"
         fi
       else
         echo "${MY_NAME}[$$]: skipping bad attachment clause (${attachment})"
       fi            
     done
 
+    [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: creating zip attachment"
     ZIP_ATTACHMENT="${MY_TMPDIR}/${LOG_DATE}.zip"
-    ${CD} ${MY_TMPDIR}
-    ${ZIP} ${ZIP_ATTACHMENT} "*"
+    ${ZIP} -q -j ${ZIP_ATTACHMENT} ${MY_TMPDIR}/*
 
     ${MIMECONSTRUCT} --to "${RECIPIENT}" --subject "${EMAIL_SUBJECT}" --encoding 8bit --string "${EMAIL_BODY}" --file-attach ${ZIP_ATTACHMENT}
     
-    [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: uploading ${EMAIL_BODY} log with ${LOG_ATTACHMENT_CLAUSE}"
+    [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: sending log email and attachment"
 
     LOG=()
     LOG_DAY=${MSG_DAY}
