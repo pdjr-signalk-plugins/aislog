@@ -99,12 +99,15 @@ LLAT=
 LLON=
 MSG_COUNT=0
 
-# Listen on specified UDP port and process each incoming message
+# Loop and block listening on the configured UDP port. Incoming
+# messages are read into <line>.
 ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
   MSG_COUNT=$((MSG_COUNT + 1))
   MSG_DAY=`date +%j`
 
-  # If a new day or debug mode is enabled
+  # If the day of the received message (MSG_DAY) is different the day
+  # being logged (LOG_DAY), then it is time to send the log out by
+  # email. If debug mode is enabled, the we fake the same behaviour.
   if ( [[ "${DEBUG}" == "yes" ]] && [[ ${MSG_COUNT} -eq 3 ]] ) || [[ "${MSG_DAY}" != "${LOG_DAY}" ]] ; then
     # Create the WordPress tags we add to every post. 
     WP_TAGS="ais,day,${LOG_DATE},${LOG_MONTH},${LOG_YEAR}"
@@ -113,7 +116,8 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
     EMAIL_SUBJECT="${LOG_PRETTY_DAY}"
     printf -v EMAIL_BODY "date: %s\ntags: %s\n\n" "${LOG_DATE}" "${WP_TAGS}"
 
-    # Generate log file attachment
+    # Create a temporary log file and populate it with the accumulated
+    # contents of the LOG array.
     LOG_ATTACHMENT="${MY_TMPDIR}/${LOG_DATE}.ais"
     echo ${LOG[@]} > "${LOG_ATTACHMENT}"
 
