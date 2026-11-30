@@ -119,13 +119,15 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
     if [[ ${#ATTACHMENTS[@]} -gt 0 ]] ; then
       for ((i = 0; i < ${#ATTACHMENTS[@]}; i++)) ; do
         IFS=';' read -ra ATTACHMENT_PARTS <<< "${ATTACHMENTS[${i}]}"
-        if [ -n "${ATTACHMENT_PARTS[0]}" ] && [ -n "${ATTACHMENT_PARTS[1]}" ] ; then
+        if [ -n "${ATTACHMENT_PARTS[0]}" ] ; then
           if [[ ${ATTACHMENT_PARTS[0]} = http* ]] ; then
-            aname="${MY_TMPDIR}/${LOG_DATE}.${ATTACHMENT_PARTS[1]}"     
-            if [ -z ${ATTACHMENT_PARTS[2]} ] ; then
-              ${CURL} -s -o "${aname}" --url "${ATTACHMENT_PARTS[0]}"
-            else
-              ${CURL} -s -o "${aname}" --url "${ATTACHMENT_PARTS[0]}" --header "x-authorization: Token ${ATTACHMENT_PARTS[2]}"
+            if [ -n "${ATTACHMENT_PARTS[1]}" ] ; then
+              aname="${MY_TMPDIR}/${LOG_DATE}.${ATTACHMENT_PARTS[1]}"     
+              if [ -z ${ATTACHMENT_PARTS[2]} ] ; then
+                ${CURL} -s -o "${aname}" --url "${ATTACHMENT_PARTS[0]}"
+              else
+                ${CURL} -s -o "${aname}" --url "${ATTACHMENT_PARTS[0]}" --header "x-authorization: Token ${ATTACHMENT_PARTS[2]}"
+              fi
             fi
           else
             aname=${ATTACHMENTS[${i}]}
