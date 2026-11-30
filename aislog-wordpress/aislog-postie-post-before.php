@@ -24,11 +24,17 @@ function post_before($post) {
   if (!empty($attachments)) {
     foreach ($attachments as $attachmentId => $attachment) {
       $attachmentPathname = get_attached_file($attachmentId);
-      $attachmentFilename = basename($attachmentPathname);
-      if (preg_match("/(.*)\.(.*)/", $attachmentFilename, $matches)) {
-        $newContent .= sprintf("[%s url='%s']<br>\n", $matches[2], $attachmentPathname);
-      } else {
-        $newContent .= sprintf("<a href='%s'>%s</a>\n", $attachment['guid'], $attachmentFilename);
+      $attachmentExtension = pathinfo($attachmentPathname, PATHINFO_EXTENSION);
+      if ($attachmentExtension == "zip") {
+        $zip = new \ZipArchive;
+	if ($zip->open($attachmentPathname)) {
+          for ($i = 0; $i < $zip->numFiles; $i++) {
+	    $name = $zip->getNameIndex($i);
+	    $shortcode = pathinfo($zip->getNameIndex($i), PATHINFO_EXTENSION);
+	    $url = sprintf("zip://%s#%s", $attachmentPathname, $name); 
+            $newContent .= sprintf("[%s url='%s']<br>\n", $shortcode, $url);
+	  }
+	}
       }
     }
   }
