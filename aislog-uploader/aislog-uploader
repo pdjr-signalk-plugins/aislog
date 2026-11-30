@@ -118,6 +118,7 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
     echo ${LOG[@]} > "${LOG_ATTACHMENT}"
 
     # Generate end-of-day file attachments
+    LOG_ATTACHMENT_CLAUSE=
     for attachment in "${LOG_ATTACHMENT}" "${ATTACHMENTS[@]}" ; do
       IFS=';' read -ra ATTACHMENT_PARTS <<< "${attachment}"
       if [ -n "${ATTACHMENT_PARTS[0]}" ] ; then # We have a filename or url...
@@ -159,7 +160,7 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
     LLAT=
     LLON=
 
-    # Clean up all the temporary file
+    # Clean up all the temporary files
     ${RM} ${MY_TMPDIR}/*
   fi
 
