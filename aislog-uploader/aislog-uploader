@@ -10,6 +10,7 @@ JQ=/usr/bin/jq
 MIMECONSTRUCT=/usr/bin/mime-construct
 MKTEMP=/usr/bin/mktemp
 REALPATH=/usr/bin/realpath
+RM=/usr/bin/rm
 SED=/usr/bin/sed
 SOCAT=/usr/bin/socat
 TAC=/usr/bin/tac
@@ -105,20 +106,22 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
 
   # If a new day or debug mode is enabled
   if ( [[ "${DEBUG}" == "yes" ]] && [[ ${MSG_COUNT} -eq 3 ]] ) || [[ "${MSG_DAY}" != "${LOG_DAY}" ]] ; then
+    # Create the WordPress tags we add to every post. 
     WP_TAGS="ais,day,${LOG_DATE},${LOG_MONTH},${LOG_YEAR}"
 
+    # Create email subject and body conetent.
     EMAIL_SUBJECT="${LOG_PRETTY_DAY}"
     printf -v EMAIL_BODY "date: %s\ntags: %s\n\n" "${LOG_DATE}" "${WP_TAGS}"
 
     # Generate log file attachment
     LOG_ATTACHMENT="${MY_TMPDIR}/${LOG_DATE}.ais"
     echo ${LOG[@]} > "${LOG_ATTACHMENT}"
-    ATTACHMENTS=( "${LOG_ATTACHMENT}" "${ATTACHMENTS[@]}" )
+    CURRENT_ATTACHMENTS=( "${LOG_ATTACHMENT}" "${ATTACHMENTS[@]}" )
 
     # Generate end-of-day file attachments
-    if [[ ${#ATTACHMENTS[@]} -gt 0 ]] ; then
-      for ((i = 0; i < ${#ATTACHMENTS[@]}; i++)) ; do
-        IFS=';' read -ra ATTACHMENT_PARTS <<< "${ATTACHMENTS[${i}]}"
+    if [[ ${#CURRENT_ATTACHMENTS[@]} -gt 0 ]] ; then
+      for ((i = 0; i < ${#CURRENT_ATTACHMENTS[@]}; i++)) ; do
+        IFS=';' read -ra ATTACHMENT_PARTS <<< "${CURRENT_ATTACHMENTS[${i}]}"
         if [ -n "${ATTACHMENT_PARTS[0]}" ] ; then
           if [[ ${ATTACHMENT_PARTS[0]} = http* ]] ; then
             if [ -n "${ATTACHMENT_PARTS[1]}" ] ; then
@@ -128,9 +131,11 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
               else
                 ${CURL} -s -o "${aname}" --url "${ATTACHMENT_PARTS[0]}" --header "x-authorization: Token ${ATTACHMENT_PARTS[2]}"
               fi
+            else
+              echo "${MY_NAME}[$$]: skipping attachment with missing type (${aname})"
             fi
           else
-            aname=${ATTACHMENTS[${i}]}
+            aname=${CURRENT_ATTACHMENTS[${i}]}
           fi
           if [ -e "${aname}" ] ; then
             LOG_ATTACHMENT_CLAUSE="${LOG_ATTACHMENT_CLAUSE} --file-attach ${aname}" ; 
@@ -156,6 +161,9 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
     MSG_COUNT=1
     LLAT=
     LLON=
+
+    # Clean up all the temporary file
+    ${RM} ${MY_TMPDIR}/*
   fi
 
   MSG_DAY_JSON=$(echo ${line} | ${AISDECODE})
