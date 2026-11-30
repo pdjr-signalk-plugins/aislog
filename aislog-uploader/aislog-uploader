@@ -15,6 +15,7 @@ SED=/usr/bin/sed
 SOCAT=/usr/bin/socat
 TAC=/usr/bin/tac
 TS="/usr/bin/ts %Y%m%dT%H%M%S"
+ZIP=/usr/bin/zip
 
 MY_NAME=$(${BASENAME} ${0})
 MY_TMPDIR="$(${MKTEMP} -d)"
@@ -122,7 +123,7 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
     echo ${LOG[@]} > "${LOG_ATTACHMENT}"
 
     # Generate end-of-day file attachments
-    LOG_ATTACHMENT_CLAUSE=
+    LOG_ATTACHMENT_CLAUSE="--file-attach ${LOG_ATTACHMENT}"
     for attachment in "${LOG_ATTACHMENT}" "${ATTACHMENTS[@]}" ; do
       IFS=';' read -ra ATTACHMENT_PARTS <<< "${attachment}"
       if [ -n "${ATTACHMENT_PARTS[0]}" ] ; then # We have a filename or url...
@@ -138,19 +139,18 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
             echo "${MY_NAME}[$$]: skipping attachment with missing type (${aname})"
           fi
         else
-          aname=${attachment}
-        fi
-        if [ -e "${aname}" ] ; then
-          LOG_ATTACHMENT_CLAUSE="${LOG_ATTACHMENT_CLAUSE} --file-attach ${aname}" ; 
-        else
-          echo "${MY_NAME}[$$]: skipping unavailable/unobtainable attachment (${aname})"
+          ${CP} ${attachment} "${MY_TMPDIR}/$(${BASENAME} ${attachment})"
         fi
       else
         echo "${MY_NAME}[$$]: skipping bad attachment clause (${attachment})"
       fi            
     done
 
-    ${MIMECONSTRUCT} --to "${RECIPIENT}" --subject "${EMAIL_SUBJECT}" --encoding 8bit --string "${EMAIL_BODY}" ${LOG_ATTACHMENT_CLAUSE}
+    ZIP_ATTACHMENT="${MY_TMPDIR}/${LOG_DATE}.zip"
+    ${CD} ${MY_TMPDIR}
+    ${ZIP} ${ZIP_ATTACHMENT} "*"
+
+    ${MIMECONSTRUCT} --to "${RECIPIENT}" --subject "${EMAIL_SUBJECT}" --encoding 8bit --string "${EMAIL_BODY}" --file-attach ${ZIP_ATTACHMENT}
     
     [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: uploading ${EMAIL_BODY} log with ${LOG_ATTACHMENT_CLAUSE}"
 
