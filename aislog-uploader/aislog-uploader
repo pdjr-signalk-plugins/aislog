@@ -108,14 +108,15 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
 
   # If the day of the received message (MSG_DAY) is different the day
   # being logged (LOG_DAY), then it is time to send the log out by
-  # email. If debug mode is enabled, the we fake the same behaviour.
+  # email. If debug mode is enabled, the we fake the same behaviour
+  # after receipt of a few messages.
   if ( [[ "${DEBUG}" == "yes" ]] && [[ ${MSG_COUNT} -eq 3 ]] ) || [[ "${MSG_DAY}" != "${LOG_DAY}" ]] ; then
     # Create the WordPress tags we add to every post. 
     WP_TAGS="ais,day,${LOG_DATE},${LOG_MONTH},${LOG_YEAR}"
 
-    # Create email subject and body conetent.
+    # Create email subject and body content.
     EMAIL_SUBJECT="${LOG_PRETTY_DAY}"
-    printf -v EMAIL_BODY "date: %s\ntags: %s\n\n" "${LOG_DATE}" "${WP_TAGS}"
+    EMAIL_BODY=$(printf "date: %s\ntags: %s\n\n" "${LOG_DATE}" "${WP_TAGS}")
 
     # Create a temporary log file and populate it with the accumulated
     # contents of the LOG array.
@@ -139,13 +140,14 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
             echo "${MY_NAME}[$$]: skipping attachment with missing type (${aname})"
           fi
         else
-          ${CP} ${attachment} "${MY_TMPDIR}"
+          if [ ! -f "${MY_TMPDIR}/${attachment}" ] ; then ${CP} ${attachment} "${MY_TMPDIR}" ; fi
         fi
       else
         echo "${MY_NAME}[$$]: skipping bad attachment clause (${attachment})"
       fi            
     done
 
+    # Zip all the attachments... 
     [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: creating zip attachment"
     ZIP_ATTACHMENT="${MY_TMPDIR}/${LOG_DATE}.zip"
     ${ZIP} -q -j ${ZIP_ATTACHMENT} ${MY_TMPDIR}/*
