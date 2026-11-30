@@ -116,37 +116,34 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
     # Generate log file attachment
     LOG_ATTACHMENT="${MY_TMPDIR}/${LOG_DATE}.ais"
     echo ${LOG[@]} > "${LOG_ATTACHMENT}"
-    LOG_ATTACHMENT_CLAUSE="--file-attach ${LOG_ATTACHMENT}"
 
     # Generate end-of-day file attachments
-    if [[ ${#ATTACHMENTS[@]} -gt 0 ]] ; then
-      for ((i = 0; i < ${#ATTACHMENTS[@]}; i++)) ; do
-        IFS=';' read -ra ATTACHMENT_PARTS <<< "${ATTACHMENTS[${i}]}"
-        if [ -n "${ATTACHMENT_PARTS[0]}" ] ; then
-          if [[ ${ATTACHMENT_PARTS[0]} = http* ]] ; then
-            if [ -n "${ATTACHMENT_PARTS[1]}" ] ; then
-              aname="${MY_TMPDIR}/${LOG_DATE}.${ATTACHMENT_PARTS[1]}"     
-              if [ -z ${ATTACHMENT_PARTS[2]} ] ; then
-                ${CURL} -s -o "${aname}" --url "${ATTACHMENT_PARTS[0]}"
-              else
-                ${CURL} -s -o "${aname}" --url "${ATTACHMENT_PARTS[0]}" --header "x-authorization: Token ${ATTACHMENT_PARTS[2]}"
-              fi
+    for attachment in "${LOG_ATTACHMENT}" "${ATTACHMENTS[@]}" ; do
+      IFS=';' read -ra ATTACHMENT_PARTS <<< "${attachment}"
+      if [ -n "${ATTACHMENT_PARTS[0]}" ] ; then # We have a filename or url...
+        if [[ ${ATTACHMENT_PARTS[0]} = http* ]] ; then # It's url...
+          if [ -n "${ATTACHMENT_PARTS[1]}" ] ; then
+            aname="${MY_TMPDIR}/${LOG_DATE}.${ATTACHMENT_PARTS[1]}"     
+            if [ -z ${ATTACHMENT_PARTS[2]} ] ; then
+              ${CURL} -s -o "${aname}" --url "${ATTACHMENT_PARTS[0]}"
             else
-              echo "${MY_NAME}[$$]: skipping attachment with missing type (${aname})"
+              ${CURL} -s -o "${aname}" --url "${ATTACHMENT_PARTS[0]}" --header "x-authorization: Token ${ATTACHMENT_PARTS[2]}"
             fi
           else
-            aname=${ATTACHMENTS[${i}]}
-          fi
-          if [ -e "${aname}" ] ; then
-            LOG_ATTACHMENT_CLAUSE="${LOG_ATTACHMENT_CLAUSE} --file-attach ${aname}" ; 
-          else
-            echo "${MY_NAME}[$$]: skipping unavailable/unobtainable attachment (${aname})"
+            echo "${MY_NAME}[$$]: skipping attachment with missing type (${aname})"
           fi
         else
-          echo "${MY_NAME}[$$]: skipping bad attachment clause (${ATTACHMENTS[${i}]})"
-        fi            
-      done
-    fi
+          aname=${attachment}
+        fi
+        if [ -e "${aname}" ] ; then
+          LOG_ATTACHMENT_CLAUSE="${LOG_ATTACHMENT_CLAUSE} --file-attach ${aname}" ; 
+        else
+          echo "${MY_NAME}[$$]: skipping unavailable/unobtainable attachment (${aname})"
+        fi
+      else
+        echo "${MY_NAME}[$$]: skipping bad attachment clause (${attachment})"
+      fi            
+    done
 
     ${MIMECONSTRUCT} --to "${RECIPIENT}" --subject "${EMAIL_SUBJECT}" --encoding 8bit --string "${EMAIL_BODY}" ${LOG_ATTACHMENT_CLAUSE}
     
