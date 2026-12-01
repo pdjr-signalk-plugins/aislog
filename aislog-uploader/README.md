@@ -5,7 +5,8 @@ specified UDP port for incoming AIS !AIVDM position reports, rejects
 positional duplicates, and collates filtered reports into a daily log.
 
 At end-of-day the daily log and any additionally specified attachments
-are zipped and emailed to a nominated recipient.
+are assembled into a zip archive which is emailed to a nominated
+recipient.
 
 ## Installation
 
