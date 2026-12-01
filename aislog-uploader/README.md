@@ -3,11 +3,9 @@
 **aislog-uploader** is a stand-alone server which listens on a
 specified UDP port for incoming AIS !AIVDM position reports, rejects
 positional duplicates, and collates filtered reports into a daily log.
-At end-of-day the daily log is emailed to a nominated recipient.
 
-The end-of-day email can be configured to include attachments in
-addition to the AIS log itself: either local files or the output from
-API calls.
+At end-of-day the daily log and any additionally specified attachments
+are zipped and emailed to a nominated recipient.
 
 ## Installation
 

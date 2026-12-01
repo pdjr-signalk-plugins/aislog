@@ -27,14 +27,16 @@ function post_before($post) {
       $attachmentExtension = pathinfo($attachmentPathname, PATHINFO_EXTENSION);
       if ($attachmentExtension == "zip") {
         $zip = new \ZipArchive;
-	if ($zip->open($attachmentPathname)) {
+	      if ($zip->open($attachmentPathname)) {
           for ($i = 0; $i < $zip->numFiles; $i++) {
-	    $name = $zip->getNameIndex($i);
-	    $shortcode = pathinfo($zip->getNameIndex($i), PATHINFO_EXTENSION);
-	    $url = sprintf("zip://%s#%s", $attachmentPathname, $name); 
+	          $name = $zip->getNameIndex($i);
+	          $shortcode = pathinfo($zip->getNameIndex($i), PATHINFO_EXTENSION);
+	          $url = sprintf("zip://%s#%s", $attachmentPathname, $name); 
             $newContent .= sprintf("[%s url='%s']<br>\n", $shortcode, $url);
-	  }
-	}
+	        }
+	      }
+      } else {
+        $newContent .= sprintf("[%s url='%s']<br>\n", $attachmentExtension, $attachmentPathname);
       }
     }
   }
