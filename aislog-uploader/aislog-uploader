@@ -116,7 +116,7 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
 
     # Create email subject and body content.
     EMAIL_SUBJECT="${LOG_PRETTY_DAY}"
-    EMAIL_BODY=$(printf "date: %s\ntags: %s\n\n" "${LOG_DATE}" "${WP_TAGS}")
+    EMAIL_BODY=$(printf "date: %s\ntags: %s\n\n" "$(date +'%Y-%m-%dT%H:%M:%S%:z')" "${WP_TAGS}")
 
     # Create a temporary log file and populate it with the accumulated
     # contents of the LOG array.
