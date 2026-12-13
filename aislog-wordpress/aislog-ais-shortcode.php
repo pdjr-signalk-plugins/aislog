@@ -142,6 +142,24 @@ class SimpleAisDecoder {
   }
 }
 
+function haversineGreatCircleDistance(float $latFrom, float $lonFrom, float $latTo, float $lonTo, float $earthRadius = 6371.0): float {
+    // Convert degrees to radians
+    $latFrom = deg2rad($latFrom);
+    $lonFrom = deg2rad($lonFrom);
+    $latTo   = deg2rad($latTo);
+    $lonTo   = deg2rad($lonTo);
+
+    $latDelta = $latTo - $latFrom;
+    $lonDelta = $lonTo - $lonFrom;
+
+    $angle = 2 * asin(sqrt(
+        pow(sin($latDelta / 2), 2) +
+        cos($latFrom) * cos($latTo) * pow(sin($lonDelta / 2), 2)
+    ));
+
+    return $angle * $earthRadius;
+}
+
 /**********************************************************************
  * Perform a reverse location search using the OpenStreetMap Nominatum
  * service.
@@ -162,8 +180,8 @@ function nominatum_query($lat, $lon) {
       $address = $json->{'address'};
       if ($address != null) {
         foreach($nominatum_address_properties as $selector) {
-	        if (property_exists($address, $selector)) {
-	          $retval = $address->{$selector};
+          if (property_exists($address, $selector)) {
+            $retval = $address->{$selector}; if (strlen($retval) < 2) $retval = null;
             if ($retval != null) break;
           }
         }
@@ -176,7 +194,7 @@ function nominatum_query($lat, $lon) {
 function engineRuntime($log) {
   $retval = "00:00";
   if (count($log) > 1) {
-    $start_timestamp = strtotime($log[0]['timestamp']);
+    $start_timestamp = strtotime($log[1]['timestamp']);
     $end_timestamp = strtotime($log[count($log)-1]['timestamp']);
     $retval = $end_timestamp - $start_timestamp;
     $retval = sprintf("%02d:%02d", intdiv($retval, 3600), intdiv(($retval % 3600), 60));
@@ -187,11 +205,11 @@ function engineRuntime($log) {
 function distanceTravelled($log) {
   $retval = 0;
   if (count($log) > 1) {
-    for ($i = 0; $i < ($count($log) - 1); $i++) {
+    for ($i = 1; $i < (count($log) - 1); $i++) {
       $retval += haversineGreatCircleDistance($log[$i]['ais']['lat']['value'], $log[$i]['ais']['lon']['value'], $log[$i + 1]['ais']['lat']['value'], $log[$i + 1]['ais']['lon']['value']);
     }
   }
-  return($retval);
+  return(sprintf("%0.1f", $retval));
 }
 
 function render_log_abstract($log) {
@@ -227,16 +245,18 @@ function render_leaflet_map($log) {
       $retval .= "[leaflet-map lat={$log[0]['ais']['lat']['value']} lng={$log[0]['ais']['lon']['value']} zoom=13]\n";
     } else { // Otherwise must be cruising
       $retval .= "[leaflet-map fitbounds]\n";
-      $retval .= "[leaflet-line latlngs='" . join(";", array_map(fn($value): string => $value['ais']['lat']['value'] . "," . $value['ais']['lon']['value'], $log)) . "']\n";
+      $retval .= "[leaflet-line smoothFactor=0.1 latlngs='" . join(";", array_map(fn($value): string => $value['ais']['lat']['value'] . "," . $value['ais']['lon']['value'], $log)) . "']\n";
     }
 
     // Add a marker for every moored position.
-    $moored_log = array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); });
+    $moored_log = array_values(array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); }));
     if (count($moored_log) > 0) {
       foreach ($moored_log as $log_item) {
+	$marker = "";
         $marker_props = "svg iconsize='18,12' background='" . array('#7f7f7f','#007f00','#00007f')[$log_item['ais']['smi']['value']] . "'";
         $popup = "<b>" . (new \DateTimeImmutable($log_item['timestamp']))->format('H:i:s') . "</b>" . render_log_item_popup($log_item);
-        $retval .= "[leaflet-marker {$marker_props} lat={$log[0]['ais']['lat']['value']} lng={$log[0]['ais']['lon']['value']}]{$popup}[/leaflet-marker]\n";
+        $marker = "[leaflet-marker {$marker_props} lat={$log_item['ais']['lat']['value']} lng={$log_item['ais']['lon']['value']}]{$popup}[/leaflet-marker]\n";
+	$retval .= $marker;
       }
     }
   }
@@ -245,14 +265,14 @@ function render_leaflet_map($log) {
 
 function get_start_stop_places($log) {
   $retval = [ null, null ];
-  $moored_log = array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); });
-  
-  $retval[0] = nominatum_query($moored_log[0]['ais']['lat']['value'], $moored_log[0]['ais']['lon']['value']);
-  if ($retval[0] == null) $retval[0] = "{$moored_log[0]['ais']['lat']['value']},{$moored_log[0]['ais']['lon']['value']}";
-    
-  if (count($moored_log) > 1) {
-    $retval[1] = nominatum_query($moored_log[count($moored_log)-1]['ais']['lat']['value'], $moored_log[count($moored_log)-1]['ais']['lon']['value']);
-    if ($retval[1] == null) $retval[1] = "{$moored_log[count($moored_log)-1]['ais']['lat']['value']},{$moored_log[count($moored_log)-1]['ais']['lon']['value']}";
+  $moored_log = array_values(array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); }));
+  if (count($moored_log) > 0) {
+    $retval[0] = nominatum_query($moored_log[0]['ais']['lat']['value'], $moored_log[0]['ais']['lon']['value']);
+    if ($retval[0] == null) $retval[0] = "{$moored_log[0]['ais']['lat']['value']},{$moored_log[0]['ais']['lon']['value']}";
+    if (count($moored_log) > 1) {
+      $retval[1] = nominatum_query($moored_log[count($moored_log)-1]['ais']['lat']['value'], $moored_log[count($moored_log)-1]['ais']['lon']['value']);
+      if ($retval[1] == null) $retval[1] = "{$moored_log[count($moored_log)-1]['ais']['lat']['value']},{$moored_log[count($moored_log)-1]['ais']['lon']['value']}";
+    }
   }
   return($retval);
 }
