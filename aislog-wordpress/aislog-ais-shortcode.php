@@ -297,6 +297,11 @@ function render_leaflet_map($log) {
   return($retval);
 }
 
+/**********************************************************************
+ * Return placenames of the first and last stopped positions in the log
+ * as the array [ start, stop ]. If a placename cannot be recovered
+ * then return the "lat,lon" position instead.
+ */
 function get_start_stop_places($log) {
   $retval = [ null, null ];
   $moored_log = array_values(array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); }));
