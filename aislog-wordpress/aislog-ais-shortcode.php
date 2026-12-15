@@ -7,7 +7,30 @@ namespace PDJR\AisLogAisShortcode;
  * WordPress plugin implements [ais url='...'] shortcode.
  * 
  * Renders AIS log data as a collection of Leaflet shortcodes showing
- * vessel position and movement. 
+ * vessel position and movement. The following CSS tweaks were
+ * needed in the wordpress theme css.
+ *
+ * .leaflet-container *,
+ * .leaflet-container *::before,
+ * .leaflet-container *::after {
+ *   box-sizing: content-box !important;
+ * }
+ * 
+ * .leaflet-container img:not(.leaflet-marker-icon):not(.leaflet-marker-shadow),
+ * .leaflet-container svg,
+ * .leaflet-container .leaflet-tile {
+ *   max-width: none !important;
+ *   max-height: none !important;
+ *   padding: 0 !important;
+ *   margin: 0 !important;
+ * }
+ * 
+ * .leaflet-container .leaflet-marker-icon,
+ * .leaflet-container .leaflet-marker-shadow {
+ *   max-width: none !important;
+ *   max-height: none !important;
+ *   padding: 0 !important;
+ * }
  */
 
 // Address of the OpenStreetMap reverse lookup service.
@@ -245,21 +268,32 @@ function render_leaflet_map($log) {
       $retval .= "[leaflet-map lat={$log[0]['ais']['lat']['value']} lng={$log[0]['ais']['lon']['value']} zoom=13]\n";
     } else { // Otherwise must be cruising
       $retval .= "[leaflet-map fitbounds]\n";
-      $retval .= "[leaflet-line smoothFactor=0.1 latlngs='" . join(";", array_map(fn($value): string => $value['ais']['lat']['value'] . "," . $value['ais']['lon']['value'], $log)) . "']\n";
-    }
-
-    // Add a marker for every moored position.
-    $moored_log = array_values(array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); }));
-    if (count($moored_log) > 0) {
-      foreach ($moored_log as $log_item) {
-	$marker = "";
-        $marker_props = "svg iconsize='18,12' background='" . array('#7f7f7f','#007f00','#00007f')[$log_item['ais']['smi']['value']] . "'";
-        $popup = "<b>" . (new \DateTimeImmutable($log_item['timestamp']))->format('H:i:s') . "</b>" . render_log_item_popup($log_item);
-        $marker = "[leaflet-marker {$marker_props} lat={$log_item['ais']['lat']['value']} lng={$log_item['ais']['lon']['value']}]{$popup}[/leaflet-marker]\n";
-	$retval .= $marker;
+      $log_chunks = array_chunk($log, 10);
+      for ($i = 0; $i < (count($log_chunks)-1); $i++) $log_chunks[$i][] = $log_chunks[$i+1][0]; 
+      foreach ($log_chunks as $log_chunk) {
+        $average_speed = sprintf("%0.2d kph", ($log_chunk[0]['ais']['sog']['value'] + $log_chunk[count($log_chunk)-1]['ais']['sog']['value']) / 2);
+        $retval .= "[leaflet-line latlngs='" . join(";", array_map(fn($value): string => $value['ais']['lat']['value'] . "," . $value['ais']['lon']['value'], $log_chunk)) . "' smoothfactor=0]{$average_speed}[/leaflet-line]\n";
       }
     }
+
+    // Add a marker for every moored position. SVG markers would be
+    // best, but they don't work in leaflet-map.
+    //
+    $moored_log = array_values(array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); }));
+    foreach ($moored_log as $log_item) {
+      $marker = "";
+      $marker_props = "";
+      //$marker_props = "svg iconsize='18,12' iconanchor='18,6' background='" . array('#7f7f7f','#007f00','#00007f')[$log_item['ais']['smi']['value']] . "'";
+
+      $placename = nominatum_query($log_item['ais']['lat']['value'], $log_item['ais']['lon']['value']);
+      $popup = "<b>{$placename} " . (new \DateTimeImmutable($log_item['timestamp']))->format('H:i:s') . "</b>";
+      //$popup = "<b>{$placename} " . (new \DateTimeImmutable($log_item['timestamp']))->format('H:i:s') . "</b>" . render_log_item_popup($log_item);
+
+      $marker = "[leaflet-marker {$marker_props} lat={$log_item['ais']['lat']['value']} lng={$log_item['ais']['lon']['value']}]{$popup}[/leaflet-marker]\n";
+      $retval .= $marker;
+    }
   }
+
   return($retval);
 }
 
@@ -279,7 +313,7 @@ function get_start_stop_places($log) {
 
 function shortcode($atts, $content = null) {
   global $ais_decoder_overrides;
-  $retval = "<div id='aislog-ais'>\n";
+  $retval = "";
 
   if ($atts['url']) {
     $log = SimpleAisDecoder::decode_file($atts['url'], $ais_decoder_overrides);
@@ -287,18 +321,13 @@ function shortcode($atts, $content = null) {
       $startstop = get_start_stop_places($log);
       $retval .= sprintf("<h2>%s%s%s</h2>\n", $startstop[0], (($startstop[1])?" to ":""), (($startstop[1])?$startstop[1]:""));
 
-      $retval .= "<div id='aislog-ais-map'>\n";
       $retval .= do_shortcode(render_leaflet_map($log));
-      $retval .= "</div>\n";
 
-      $retval .= "<div id='aislog-ais-table'>\n";
       $retval .= render_log_abstract($log);
-      $retval .= "</div>\n";
 
       wp_add_post_tags(get_the_ID(), $startstop);
     }
   }
-  $retval .= "</div>\n";
   return($retval);
 }
 
