@@ -261,6 +261,23 @@ function render_log_item_popup($log_item) {
   return($retval);
 }
 
+function render_marker_popup($log_item) {
+  $rows = array(
+    "Place"=>nominatum_query($log_item['ais']['lat']['value'], $log_item['ais']['lon']['value']),
+    "Location"=>$log_item['ais']['lat']['value'] . ", " . $log_item['ais']['lon']['value'],
+    "Arrival time"=>(new \DateTimeImmutable($log_item['timestamp']))->format('H:i:s')
+  );
+  $retval = "<div style='display: flex; flex-direction: column; width: 200px; background: #e0e0e0;'>";
+    foreach ($rows as $key => $value) {
+      $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>";
+      $retval .= "<div style='flex: 0.5;'>{$key}</div>";
+      $retval .= "<div style='flex: 0.5;'>{$value}</div>";
+      $retval .= "</div>";
+    } 
+  $retval .= "</div>";
+  return($retval);
+}
+
 function render_leaflet_map($log) {
   $retval = "";
   if (count($log) > 0) {
@@ -282,16 +299,10 @@ function render_leaflet_map($log) {
     $moored_log = array_values(array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); }));
     for ($i = 0; $i < count($moored_log); $i++) {
       $log_item=$moored_log[$i];
-      $marker = "";
       $marker_color=($i == 0)?((count($moored_log) == 1)?"#000000":"#ffffff"):(($i == count($moored_log)-1)?"#000000":"#7f7f7f");
-      $marker_props = "";
       $marker_props = "svg iconsize='12,18' iconanchor='6,18' background='" . $marker_color . "'";
-
-      $placename = nominatum_query($log_item['ais']['lat']['value'], $log_item['ais']['lon']['value']);
-      $popup = "<b>{$placename} " . (new \DateTimeImmutable($log_item['timestamp']))->format('H:i:s') . "</b>";
-      //$popup = "<b>{$placename} " . (new \DateTimeImmutable($log_item['timestamp']))->format('H:i:s') . "</b>" . render_log_item_popup($log_item);
-
-      $marker = "[leaflet-marker {$marker_props} lat={$log_item['ais']['lat']['value']} lng={$log_item['ais']['lon']['value']}]{$popup}[/leaflet-marker]\n";
+      $marker_popup = render_marker_popup($log_item);
+      $marker = "[leaflet-marker {$marker_props} lat={$log_item['ais']['lat']['value']} lng={$log_item['ais']['lon']['value']}]{$marker_popup}[/leaflet-marker]\n";
       $retval .= $marker;
     }
   }
