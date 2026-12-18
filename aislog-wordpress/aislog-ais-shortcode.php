@@ -36,7 +36,7 @@ namespace PDJR\AisLogAisShortcode;
 // Address of the OpenStreetMap reverse lookup service.
 $nominatum_url = 'https://nominatim.openstreetmap.org/reverse?';
 // Address properties in the order in which they should be returned.
-$nominatum_address_properties = array('hamlet', 'village', 'suburb', 'city_district', 'town', 'municipality', 'city');
+$nominatum_address_properties = array('hamlet', 'village', 'town', 'suburb', 'city_district', 'municipality', 'city');
 // AIS position report properties that should not be displayed.
 $ais_decoder_overrides = array('timestamp' => null,'type' => null, 'repeat' => null, 'mmsi' => null, 'accuracy' => null);
 
@@ -268,7 +268,7 @@ function render_leaflet_map($log) {
       $retval .= "[leaflet-map lat={$log[0]['ais']['lat']['value']} lng={$log[0]['ais']['lon']['value']} zoom=13]\n";
     } else { // Otherwise must be cruising
       $retval .= "[leaflet-map fitbounds]\n";
-      $log_chunks = array_chunk($log, 10);
+      $log_chunks = array_chunk($log, 5);
       for ($i = 0; $i < (count($log_chunks)-1); $i++) $log_chunks[$i][] = $log_chunks[$i+1][0]; 
       foreach ($log_chunks as $log_chunk) {
         $average_speed = sprintf("%0.2d kph", ($log_chunk[0]['ais']['sog']['value'] + $log_chunk[count($log_chunk)-1]['ais']['sog']['value']) / 2);
@@ -280,10 +280,12 @@ function render_leaflet_map($log) {
     // best, but they don't work in leaflet-map.
     //
     $moored_log = array_values(array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); }));
-    foreach ($moored_log as $log_item) {
+    for ($i = 0; $i < count($moored_log); $i++) {
+      $log_item=$moored_log[$i];
       $marker = "";
+      $marker_color=($i == 0)?((count($moored_log) == 1)?"#000000":"#ffffff"):(($i == count($moored_log)-1)?"#000000":"#7f7f7f");
       $marker_props = "";
-      //$marker_props = "svg iconsize='18,12' iconanchor='18,6' background='" . array('#7f7f7f','#007f00','#00007f')[$log_item['ais']['smi']['value']] . "'";
+      $marker_props = "svg iconsize='12,18' iconanchor='6,18' background='" . $marker_color . "'";
 
       $placename = nominatum_query($log_item['ais']['lat']['value'], $log_item['ais']['lon']['value']);
       $popup = "<b>{$placename} " . (new \DateTimeImmutable($log_item['timestamp']))->format('H:i:s') . "</b>";
