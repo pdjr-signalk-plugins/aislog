@@ -284,17 +284,6 @@ function render_line_popup($log_chunk, $logdate, $scope) {
       break;
     case 'year':
       $rows = array(
-        "January"=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir(), (substr(0,4,$logdate) . "01")),
-        "February"=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir(), (substr(0,4,$logdate) . "02")),
-        "March"=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir(), (substr(0,4,$logdate) . "03")),
-        "April"=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir(), (substr(0,4,$logdate) . "04")),
-        "May"=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir(), (substr(0,4,$logdate) . "05")),
-        "June"=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir(), (substr(0,4,$logdate) . "06")),
-        "July"=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir(), (substr(0,4,$logdate) . "07")),
-        "August"=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir(), (substr(0,4,$logdate) . "08")),
-        "September"=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir(), (substr(0,4,$logdate) . "09")),
-        "October"=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir(), (substr(0,4,$logdate) . "10")),
-        "November"=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir(), (substr(0,4,$logdate) . "11")),
         "December"=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir(), (substr(0,4,$logdate) . "12"))
       );
       break;
