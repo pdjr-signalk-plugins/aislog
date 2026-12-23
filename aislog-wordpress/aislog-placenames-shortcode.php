@@ -4,49 +4,25 @@ use ZipArchive;
 
 /**********************************************************************
  * aislog-placenames-shortcode.php (c) 2026 Paul Reeve
- * WordPress plugin implements [placenames url='...'] shortcode.
+ * WordPress plugin implementing the [placenames url='...'] shortcode.
  * 
- * If the current post has no placename tags, then names of the start
- * and stop locations recorded in the log specified by <url> are
- * recovered using OpenStreetMap's nominatum reverse lookup service
- * and the recovered values are added to the post's tag collection.
- *
- * Start and stop placenames are recover from the post tags and
- * rendered as an <h2> heading.
- *
- * The plugin goes on to render any start and stop locationsRenders AIS log data as a collection of Leaflet shortcodes showing
- * vessel position and movement. The following CSS tweaks were
- * needed in the wordpress theme css.
- *
- * .leaflet-container *,
- * .leaflet-container *::before,
- * .leaflet-container *::after {
- *   box-sizing: content-box !important;
- * }
+ * <url> must specify an aislog zip archive.
  * 
- * .leaflet-container img:not(.leaflet-marker-icon):not(.leaflet-marker-shadow),
- * .leaflet-container svg,
- * .leaflet-container .leaflet-tile {
- *   max-width: none !important;
- *   max-height: none !important;
- *   padding: 0 !important;
- *   margin: 0 !important;
- * }
+ * Returns a string of the form:
+ *
+ *  "start_location_name"
  * 
- * .leaflet-container .leaflet-marker-icon,
- * .leaflet-container .leaflet-marker-shadow {
- *   max-width: none !important;
- *   max-height: none !important;
- *   padding: 0 !important;
- * }
+ * if the archive contains a single position, or of the form
+ *
+ *  "start_location_name to stop_location_name"
+ *
+ * if the archive contains multiple positions.
  */
 
 // Address of the OpenStreetMap reverse lookup service.
 $nominatum_url = 'https://nominatim.openstreetmap.org/reverse?';
 // Address properties in the order in which they should be returned.
 $nominatum_address_properties = array('hamlet', 'village', 'town', 'suburb', 'city_district', 'municipality', 'city');
-// AIS position report properties that should not be displayed.
-$ais_decoder_overrides = array('timestamp' => null,'type' => null, 'repeat' => null, 'mmsi' => null, 'accuracy' => null);
 
 class SimpleAisDecoder {
 
@@ -178,7 +154,7 @@ class SimpleAisDecoder {
  * service.
  * 
  * @param location - as [lat, lon] array
- * @param return - recovered location name or "lat, lon" if mot found.
+ * @param return - recovered location name or "lat, lon" if not found.
  */
 function nominatum_query($lat, $lon) {
   global $nominatum_url, $nominatum_address_properties;
@@ -204,6 +180,10 @@ function nominatum_query($lat, $lon) {
   return($retval);
 }
 
+/**********************************************************************
+ * Return a string containing the name returned by nominatum for the
+ * first (start) position recorded in $log.
+ */
 function get_start_place($log) {
   $retval = false;
   $moored_log = array_values(array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); }));
@@ -211,6 +191,10 @@ function get_start_place($log) {
   return($retval);
 }
 
+/**********************************************************************
+ * Return a string containing the name returned by nominatum for the
+ * last (stop) position recorded in $log.
+ */
 function get_stop_place($log) {
   $retval = false;
   $moored_log = array_values(array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); }));
@@ -220,17 +204,18 @@ function get_stop_place($log) {
 
 /**********************************************************************
  * Returns a string representing the start and stop locations of the
- * vessel as recorded in the log zip file specified by $atts['url'].
+ * vessel as recorded in the log zip archive specified by $atts['url'].
  *
- * A newly uploaded zipfile will not contain a record of the start/stops
- * names captured by positions in the log's ais data. The shortcode
- * addresses this omission by adding a 'start.txt' file to the zip
- * which includes the result of a nominatum lookup of the first
- * position in the zip's ais data. I the ais data shows the vessel was
- * in transit, then a similar 'stop.txt' file is created for the last
- * position recorded in the ais data.
+ * Normally, these locations are recorded in the archive files
+ * 'start.txt' and 'stop.txt'. If the zip archive ais data indicates
+ * that the vessel was moored, then 'stop.txt' will be absent.
+ * 
+ * If the zip archive does not contain 'start.txt' or 'stop.txt' (as
+ * will be the case for an archive attached to a new post) then
+ * shortcode creates one or both files by performing a nominatum lookup
+ * of the first and last positions in the archive's ais data.
  *
- * After this initial processing, the shortcode can subsequently
+ * After this initial processing, the shortcode will subsequently
  * recover placenames by simply reading 'start.txt' and 'stop.txt'.
  */
  
