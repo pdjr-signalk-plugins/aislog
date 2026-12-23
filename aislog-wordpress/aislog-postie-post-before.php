@@ -20,6 +20,7 @@ function post_before($post) {
   $matches = array();
 
   $newContent = "";
+  $prefix="";
   $attachments = get_attached_media('', $post['ID']);
   if (!empty($attachments)) {
     foreach ($attachments as $attachmentId => $attachment) {
@@ -33,12 +34,13 @@ function post_before($post) {
 	    $shortcode = pathinfo($zip->getNameIndex($i), PATHINFO_EXTENSION);
 	    $url = sprintf("zip://%s#%s", $attachmentPathname, $name); 
             $newContent .= sprintf("[%s url='%s']<br>\n", $shortcode, $url);
+	    if ($shortcode == 'ais') $prefix = sprintf("[placenames url='%s']", $url);
 	  }
 	}
       }
     }
   }
-  $post['post_content'] = "<p>\n{$newContent}</p>\n";
+  $post['post_content'] = "<h2>$prefix</h2>\n<p>\n{$newContent}</p>\n";
 
   return($post);
 }
