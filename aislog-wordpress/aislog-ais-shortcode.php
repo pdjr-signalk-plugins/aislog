@@ -304,11 +304,9 @@ function render_line_popup($log_chunk, $logdate, $scope) {
 }
 
 
-function render_leaflet_ais($log, $logdate, $scope) {
+function render_leaflet_line($log, $logdate, $scope) {
   $retval = "";
 
-  /** Draw one or more lines representing the ship's path.
-   */
   if (count($log) > 1) {
     $log_chunks = array_chunk($log, ($scope == 'day')?5:1);
     for ($i = 0; $i < (count($log_chunks)-1); $i++) $log_chunks[$i][] = $log_chunks[$i+1][0]; 
@@ -317,28 +315,48 @@ function render_leaflet_ais($log, $logdate, $scope) {
       $retval .= "[leaflet-line latlngs='" . join(";", array_map(fn($value): string => $value['ais']['lat']['value'] . "," . $value['ais']['lon']['value'], $log_chunk)) . "' smoothfactor=0]{$popup}[/leaflet-line]\n";
     }
   }
+  return($retval);
+}
 
-  /** Add a marker for every moored position.
-   */
+function render_leaflet_markers($log, $logdate, $scope, $islast) {
+  $retval = "";
   $moored_log = array_values(array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); }));
-  if (($scope != 'day') && (count($moored_log) > 2)) $moored_log = array($moored_log[0], $moored_log[count($moored_log) - 1]);
+
+  switch ($scope) {
+    case 'day': // We are only interested in the start and stop positions
+      break;
+    case 'month': case 'year': // Get start position for every log and end position for the last log only
+      if ($islast) {
+        if (count($moored_log) > 2) $moored_log = array($moored_log[0], $moored_log[count($moored_log) - 1]);
+      } else {
+        $moored_log = array($moored_log[0]);
+      }
+      break;
+    default:
+      break;
+  }
   for ($i = 0; $i < count($moored_log); $i++) {
     $log_item=$moored_log[$i];
-    $marker_color=($i == 0)?((count($moored_log) == 1)?"#000000":"#ffffff"):(($i == count($moored_log)-1)?"#000000":"#7f7f7f");
+    if ($i == 0) {
+      $marker_color="#000000";
+    } else if ($i == count($moored_log)-1) {
+      if ($islast) $marker_color = "#ffffff";
+    } else if ($scope == "day") {
+      $marker_color = "#7f7f7f";
+    }
     $marker_props = "svg iconsize='12,18' iconanchor='6,18' background='" . $marker_color . "'";
     $marker_popup = render_marker_popup($log_item);
     $marker = "[leaflet-marker {$marker_props} lat={$log_item['ais']['lat']['value']} lng={$log_item['ais']['lon']['value']}]{$marker_popup}[/leaflet-marker]\n";
     $retval .= $marker;
   }
-
   return($retval);
 }
 
 function url_scope($url) {
-  $retval = 'day';
-//  if (preg_match('/\d\d\d\d\d\d\.zip/' $url)) $retval = 'month';
-//  if (preg_match('/\d\d\d\d\.zip/' $url)) $retval = 'year';
-  return($retval);
+  if (preg_match('/\d\d\d\d\d\d\d\d\.zip/', $url)) return('day');
+  if (preg_match('/\d\d\d\d\d\d\.zip/', $url)) return('month');
+  if (preg_match('/\d\d\d\d\.zip/', $url)) return('year');
+  return(false);
 }
 
 /**********************************************************************
@@ -367,17 +385,16 @@ function shortcode($atts, $content = null) {
     $zippath = str_replace('zip://', '', $zipurl);
     $zip = new \ZipArchive();
     if ($zip->open($zippath)) {
+      filenames = array(); for ($i = 0; $i < $zip->numFiles; $i++) if (str_ends_with($zip->getNameIndex($i), '.ais')) $filenames[] = $zip->getNameIndex($i);
       $retval .= "[leaflet-map fitbounds]\n";
-      for ($i = 0; $i < $zip->numFiles; $i++) {
-        $filename = $zip->getNameIndex($i);
-        if (str_ends_with($filename, '.ais')) {
-	  $aisurl = "{$zipurl}#{$filename}";
-          $log = SimpleAisDecoder::decode_file($aisurl, $ais_decoder_overrides);
-	  if ($log) {
-            $retval .= render_leaflet_ais($log, array_shift(explode('.', $filename)), url_scope($atts['url']));
-	    $distance_travelled += distance_travelled($log);
-	    $engine_runtime += engine_runtime($log);
-          }
+      for ($i = 0; $i < count($filenames); $i++) {
+	      $aisurl = "{$zipurl}#{$filename}";
+        $log = SimpleAisDecoder::decode_file($aisurl, $ais_decoder_overrides);
+	      if ($log) {
+          $retval .= render_leaflet_line($log, array_shift(explode('.', $filename)), url_scope($atts['url']));
+          $retval .= render_leaflet_markers($log, array_shift(explode('.', $filename)), url_scope($atts['url']), ($i == (count($filenames)-1)));
+	        $distance_travelled += distance_travelled($log);
+	        $engine_runtime += engine_runtime($log);
         }
       }
     }
