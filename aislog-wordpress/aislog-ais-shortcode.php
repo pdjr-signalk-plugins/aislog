@@ -338,13 +338,13 @@ function render_leaflet_markers($log, $logdate, $scope, $islast) {
   for ($i = 0; $i < count($moored_log); $i++) {
     $log_item=$moored_log[$i];
     if ($i == 0) {
-      $marker_color="#000000";
+      $marker_props="background='#000000' zindexoffset=3";
     } else if ($i == count($moored_log)-1) {
-      if ($islast) $marker_color = "#ffffff";
+      if ($islast) $marker_props = "background='#ffffff' zindexoffset=3";
     } else if ($scope == "day") {
-      $marker_color = "#7f7f7f";
+      $marker_props = "background='#7f7f7f'";
     }
-    $marker_props = "svg iconsize='12,18' iconanchor='6,18' background='" . $marker_color . "'";
+    $marker_props .= " svg iconsize='12,18' iconanchor='6,18'";
     $marker_popup = render_marker_popup($log_item);
     $marker = "[leaflet-marker {$marker_props} lat={$log_item['ais']['lat']['value']} lng={$log_item['ais']['lon']['value']}]{$marker_popup}[/leaflet-marker]\n";
     $retval .= $marker;

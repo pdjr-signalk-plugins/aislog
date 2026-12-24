@@ -204,26 +204,19 @@ function get_stop_place($log) {
 
 /**********************************************************************
  * Returns a string representing the start and stop locations of the
- * vessel as recorded in the log zip archive specified by $atts['url'].
- *
- * Normally, these locations are recorded in the archive files
- * 'start.txt' and 'stop.txt'. If the zip archive ais data indicates
- * that the vessel was moored, then 'stop.txt' will be absent.
+ * vessel as recorded in the files 'start.txt' and 'stop.txt' within
+ * the zip archive specified by $atts['url'].
  * 
  * If the zip archive does not contain 'start.txt' or 'stop.txt' (as
- * will be the case for an archive attached to a new post) then
- * shortcode creates one or both files by performing a nominatum lookup
- * of the first and last positions in the archive's ais data.
- *
- * After this initial processing, the shortcode will subsequently
- * recover placenames by simply reading 'start.txt' and 'stop.txt'.
+ * will be the case for an archive attached to a new post) shortcode
+ * performs a nominatum lookup of location names using position data
+ * retrieved from the archive's ais data. If this is successful then
+ * 'start.txt' and 'stop.txt' are created to simplify future use.
  */
- 
 function shortcode($atts, $content = null) {
   global $ais_decoder_overrides;
   $retval = ""; $startstop = array(false, false);
   $post = get_post(get_the_ID(), ARRAY_A);
-  //return("");
 
   $post['post_content'] = preg_replace('/<span hidden id="start\-location">.*<\/span>\n/', "", $post['post_content']);
   $post['post_content'] = preg_replace('/<span hidden id="stop\-location">.*<\/span>\n/', "", $post['post_content']);
