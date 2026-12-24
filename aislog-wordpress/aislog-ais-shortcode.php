@@ -318,7 +318,7 @@ function render_leaflet_line($log, $logdate, $scope) {
   return($retval);
 }
 
-function render_leaflet_markers($log, $logdate, $scope, $islast) {
+function render_leaflet_markers($log, $logdate, $scope, $isfirst, $islast) {
   $retval = "";
   $moored_log = array_values(array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); }));
 
@@ -341,7 +341,7 @@ function render_leaflet_markers($log, $logdate, $scope, $islast) {
       $marker_props="background='#000000' zindexoffset=3";
     } else if ($i == count($moored_log)-1) {
       if ($islast) $marker_props = "background='#ffffff' zindexoffset=3";
-    } else if ($scope == "day") {
+    } else if (($scope == "day") || (($scope == "year") && !isfirst && !islast)) {
       $marker_props = "background='#7f7f7f'";
     }
     $marker_props .= " svg iconsize='12,18' iconanchor='6,18'";
@@ -392,7 +392,7 @@ function shortcode($atts, $content = null) {
         $log = SimpleAisDecoder::decode_file($aisurl, $ais_decoder_overrides);
         if ($log) {
           $retval .= render_leaflet_line($log, array_shift(explode('.', $filenames[$i])), url_scope($atts['url']));
-          $retval .= render_leaflet_markers($log, array_shift(explode('.', $filenames[$i])), url_scope($atts['url']), ($i == (count($filenames)-1)));
+          $retval .= render_leaflet_markers($log, array_shift(explode('.', $filenames[$i])), url_scope($atts['url']), ($i == 0), ($i == (count($filenames)-1)));
           $distance_travelled += distance_travelled($log);
           $engine_runtime += engine_runtime($log);
         }
