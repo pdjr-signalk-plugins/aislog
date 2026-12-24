@@ -279,12 +279,12 @@ function render_line_popup($log_chunk, $logdate, $scope) {
       break;
     case 'month':
       $rows =  array(
-        date('l jS', strtotime($logdate))=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir(), $logdate)
+        date('l jS', strtotime($logdate))=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir()['path'], $logdate)
       );
       break;
     case 'year':
       $rows = array(
-        "December"=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir(), (substr(0,4,$logdate) . "12"))
+        "December"=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir()['path'], (substr(0,4,$logdate) . "12"))
       );
       break;
     default:
