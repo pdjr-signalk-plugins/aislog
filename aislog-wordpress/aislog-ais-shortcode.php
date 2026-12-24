@@ -385,16 +385,16 @@ function shortcode($atts, $content = null) {
     $zippath = str_replace('zip://', '', $zipurl);
     $zip = new \ZipArchive();
     if ($zip->open($zippath)) {
-      filenames = array(); for ($i = 0; $i < $zip->numFiles; $i++) if (str_ends_with($zip->getNameIndex($i), '.ais')) $filenames[] = $zip->getNameIndex($i);
+      $filenames = array(); for ($i = 0; $i < $zip->numFiles; $i++) if (str_ends_with($zip->getNameIndex($i), '.ais')) $filenames[] = $zip->getNameIndex($i);
       $retval .= "[leaflet-map fitbounds]\n";
       for ($i = 0; $i < count($filenames); $i++) {
-	      $aisurl = "{$zipurl}#{$filename}";
+        $aisurl = "{$zipurl}#{$filenames[$i]}";
         $log = SimpleAisDecoder::decode_file($aisurl, $ais_decoder_overrides);
-	      if ($log) {
-          $retval .= render_leaflet_line($log, array_shift(explode('.', $filename)), url_scope($atts['url']));
-          $retval .= render_leaflet_markers($log, array_shift(explode('.', $filename)), url_scope($atts['url']), ($i == (count($filenames)-1)));
-	        $distance_travelled += distance_travelled($log);
-	        $engine_runtime += engine_runtime($log);
+        if ($log) {
+          $retval .= render_leaflet_line($log, array_shift(explode('.', $filenames[$i])), url_scope($atts['url']));
+          $retval .= render_leaflet_markers($log, array_shift(explode('.', $filenames[$i])), url_scope($atts['url']), ($i == (count($filenames)-1)));
+          $distance_travelled += distance_travelled($log);
+          $engine_runtime += engine_runtime($log);
         }
       }
     }
