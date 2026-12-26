@@ -18,7 +18,7 @@ TAC=/usr/bin/tac
 TS="/usr/bin/ts %Y%m%dT%H%M%S"
 ZIP=/usr/bin/zip
 
-DUMP_DIR="/var/log/aislog'
+DUMP_DIR="/var/log/aislog"
 MY_NAME=$(${BASENAME} ${0})
 MY_TMPDIR="$(${MKTEMP} -d)"
 trap 'rm -rf -- "${MY_TMPDIR}"' EXIT
@@ -91,6 +91,7 @@ fi
 # Start server
 #
 echo "${MY_NAME}[$$]: listening on port ${PORT}, sending updates to <${RECIPIENT}>"
+if [ -d "${DUMP_DIR}" ] ; then echo "${MY_NAME}[$$]: using persistent buffer in ${DUMP_DIR}" ; fi
 
 LOG=()
 LOG_DAY=`date +%j`
@@ -102,11 +103,13 @@ LLAT=
 LLON=
 MSG_COUNT=0
 
-# If the dump directory exist and a log file exists for today, then
-# we must have been stopped and re-started so recover the log file data
-# it into ${LOG}.
+# If a log file exists in ${DUMP_DIR} then we must have been stopped
+# and re-started so recover any persisted data into ${LOG}.
 #
-if [ -f "${DUMP_DIR}/${LOG_DATE}" ] ; then readarray LOG < "${DUMP_DIR}/${LOG_DATE}" ; fi 
+if [ -f "${DUMP_DIR}/${LOG_DATE}" ] ; then 
+  [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: recovering log data from persistent buffer"
+  readarray LOG < "${DUMP_DIR}/${LOG_DATE}"
+fi 
 
 
 # Loop and block listening on the configured UDP port. Incoming
@@ -160,16 +163,18 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
     [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: creating zip attachment"
     ZIP_ATTACHMENT="${MY_TMPDIR}/${LOG_DATE}.zip"
     ${ZIP} -q -j ${ZIP_ATTACHMENT} ${MY_TMPDIR}/*
+
     # If the dump directory exists, then copy the zip file to the dump
     # directory and delete any ais file stored there.
+    #
     if [ -d "${DUMP_DIR}" ] ; then
+      [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: making a persistent local copy of the zip attachment"
       ${CP} "${ZIP_ATTACHMENT}" "${DUMP_DIR}/"
       ${RM} -f "${DUMP_DIR}/${LOG_DATE}.ais"
     fi
 
-    ${MIMECONSTRUCT} --to "${RECIPIENT}" --subject "${EMAIL_SUBJECT}" --encoding 8bit --string "${EMAIL_BODY}" --file-attach ${ZIP_ATTACHMENT}
-    
     [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: sending log email and attachment"
+    ${MIMECONSTRUCT} --to "${RECIPIENT}" --subject "${EMAIL_SUBJECT}" --encoding 8bit --string "${EMAIL_BODY}" --file-attach ${ZIP_ATTACHMENT}
 
     LOG=()
     LOG_DAY=${MSG_DAY}
