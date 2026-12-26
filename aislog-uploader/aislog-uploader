@@ -6,6 +6,7 @@ BC=/usr/bin/bc
 CAT=/usr/bin/cat
 CP=/usr/bin/cp
 CURL=/usr/bin/curl
+CUT=/usr/bin/cut
 GREP=/usr/bin/grep
 JQ=/usr/bin/jq
 MIMECONSTRUCT=/usr/bin/mime-construct
@@ -91,7 +92,7 @@ fi
 # Start server
 #
 echo "${MY_NAME}[$$]: listening on port ${PORT}, sending updates to <${RECIPIENT}>"
-if [ -d "${DUMP_DIR}" ] ; then echo "${MY_NAME}[$$]: using persistent buffer in ${DUMP_DIR}" ; fi
+if [ -d "${DUMP_DIR}" ] ; then echo "${MY_NAME}[$$]: persisting data in ${DUMP_DIR}/" ; fi
 
 LOG=()
 LOG_DAY=`date +%j`
@@ -107,7 +108,7 @@ MSG_COUNT=0
 # and re-started so recover any persisted data into ${LOG}.
 #
 if [ -f "${DUMP_DIR}/${LOG_DATE}" ] ; then 
-  [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: recovering log data from persistent buffer"
+  [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: recovering log data from ${DUMP_DIR}/${LOG_DATE}"
   readarray LOG < "${DUMP_DIR}/${LOG_DATE}"
 fi 
 
@@ -116,6 +117,7 @@ fi
 # messages are read into <line>.
 #
 ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
+  IFS=$' \t\n\r' read -rd '' line <<< "$line"
   MSG_COUNT=$((MSG_COUNT + 1))
   MSG_DAY=`date +%j`
 
@@ -191,9 +193,9 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
   fi
 
   if [[ ${#LOG[@]} -gt 0 ]] ; then
-    LJSON=$(echo ${LOG[-1]} | ${AISDECODE})
-    LLAT=$(echo "${LAST_MSG_JSON}" | ${JQ} -r --argjson power $ACCURACY '.lat*pow(10;$power)|round/pow(10;$power)')
-    LLON=$(echo "${MSG_DAY_JSON}" | ${JQ} -r --argjson power $ACCURACY '.lon*pow(10;$power)|round/pow(10;$power)')
+    LJSON=$(echo "${LOG[-1]}" | ${CUT} -d ' ' -f 2 | ${AISDECODE})
+    LLAT=$(echo "${LJSON}" | ${JQ} -r --argjson power $ACCURACY '.lat*pow(10;$power)|round/pow(10;$power)')
+    LLON=$(echo "${LJSON}" | ${JQ} -r --argjson power $ACCURACY '.lon*pow(10;$power)|round/pow(10;$power)')
   fi
 
   MSG_DAY_JSON=$(echo ${line} | ${AISDECODE})
@@ -202,7 +204,7 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
 
   if [[ "${LLAT}" != "${LAT}" ]] || [[ "${LLON}" != "${LON}" ]] ; then
     LOG+=("$(echo -n ${line} | ${TS})")
-    if [ -d "${DUMP_DIR}" ] ; then printf "%s\n" "${LOG[@]}" > "${DUMP_DIR}/${LOG_DATE}" ; fi
+    if [ -d "${DUMP_DIR}" ] ; then echo "${LOG[-1]}" >> "${DUMP_DIR}/${LOG_DATE}" ; fi
     [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: saving ${line}"
   else
     [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: discarding duplicate position"
