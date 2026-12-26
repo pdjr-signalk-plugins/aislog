@@ -8,14 +8,14 @@ namespace PDJR\AisLogBatteriesShortcode;
  */
 
 function render_batteries_attachment($url) {
-  $retval=["", []];
+  $retval="";
   if ($json = json_decode(file_get_contents($url), true)) {
     foreach ($json as $batteryId => $battery) {
       if ((array_key_exists('capacity', $battery)) && (array_key_exists('stateOfCharge', $battery['capacity']))) {
-        $retval[0] .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
-        $retval[0] .= sprintf("<div style='flex: 0.5;'>Battery %d</div>\n", $batteryId);
-        $retval[0] .= sprintf("<div style='flex: 0.5;'>%d %%</div>\n", ($battery['capacity']['stateOfCharge']['value'] * 100));
-        $retval[0] .= "</div>\n";
+        $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
+        $retval .= sprintf("<div style='flex: 0.5;'>Battery %d</div>\n", $batteryId);
+        $retval .= sprintf("<div style='flex: 0.5;'>%d %%</div>\n", ($battery['capacity']['stateOfCharge']['value'] * 100));
+        $retval .= "</div>\n";
       }
     }
   }
@@ -38,7 +38,7 @@ function shortcode($atts, $content = null) {
       $filenames = array(); for ($i = 0; $i < $zip->numFiles; $i++) if (str_ends_with($zip->getNameIndex($i), '.batteries')) $filenames[] = $zip->getNameIndex($i);
       for ($i = 0; $i < count($filenames); $i++) {
         $retval .= "<div id='aislog-batteries' style='display: flex; flex-direction: column; width: 100%; background: #e0e0e0; margin-top: 20px;'>\n";
-        $retval .= render_batteries_attachment("{$zipurl}#{$filenames[$i]}")[0];
+        $retval .= render_batteries_attachment("{$zipurl}#{$filenames[$i]}");
         $retval .= "</div>\n";
       }
     }
