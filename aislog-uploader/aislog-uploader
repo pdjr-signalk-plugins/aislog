@@ -133,7 +133,7 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
     # Create a temporary log file and populate it with the accumulated
     # contents of the LOG array.
     LOG_ATTACHMENT="${MY_TMPDIR}/${LOG_DATE}.ais"
-    echo ${LOG[@]} > "${LOG_ATTACHMENT}"
+    printf "%s\n" "${LOG[@]}" > "${LOG_ATTACHMENT}"
 
     # Generate end-of-day file attachments
     LOG_ATTACHMENT_CLAUSE="--file-attach ${LOG_ATTACHMENT}"
@@ -190,14 +190,19 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
     ${RM} ${MY_TMPDIR}/*
   fi
 
-  MSG_DAY_JSON=$(echo ${line} | ${AISDECODE})
+  if [[ ${#LOG[@]} -gt 0 ]] ; then
+    LJSON=$(echo ${LOG[-1]} | ${AISDECODE})
+    LLAT=$(echo "${LAST_MSG_JSON}" | ${JQ} -r --argjson power $ACCURACY '.lat*pow(10;$power)|round/pow(10;$power)')
+    LLON=$(echo "${MSG_DAY_JSON}" | ${JQ} -r --argjson power $ACCURACY '.lon*pow(10;$power)|round/pow(10;$power)')
+  fi
 
+  MSG_DAY_JSON=$(echo ${line} | ${AISDECODE})
   LAT=$(echo "${MSG_DAY_JSON}" | ${JQ} -r --argjson power $ACCURACY '.lat*pow(10;$power)|round/pow(10;$power)')
   LON=$(echo "${MSG_DAY_JSON}" | ${JQ} -r --argjson power $ACCURACY '.lon*pow(10;$power)|round/pow(10;$power)')
 
   if [[ "${LLAT}" != "${LAT}" ]] || [[ "${LLON}" != "${LON}" ]] ; then
-    LOG+=("$(echo ${line} | ${TS})"$'\n')
-    if [ -d "${DUMP_DIR}" ] ; then echo ${LOG[@]} > "${DUMP_DIR}/${LOG_DATE}" ; fi
+    LOG+=("$(echo -n ${line} | ${TS})")
+    if [ -d "${DUMP_DIR}" ] ; then printf "%s\n" "${LOG[@]}" > "${DUMP_DIR}/${LOG_DATE}" ; fi
     [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: saving ${line}"
   else
     [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: discarding duplicate position"
