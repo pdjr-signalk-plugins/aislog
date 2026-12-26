@@ -177,6 +177,7 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
 
   if [[ "${LLAT}" != "${LAT}" ]] || [[ "${LLON}" != "${LON}" ]] ; then
     LOG+=("$(echo ${line} | ${TS})"$'\n')
+    if [ -d "/var/log/aislog" ] ; then echo ${LOG[@]} > "/var/log/aislog/${LOG_DATE}.ais" ; fi
     [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: saving ${line}"
   else
     [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: discarding duplicate position"
