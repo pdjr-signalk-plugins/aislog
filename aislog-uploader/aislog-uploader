@@ -4,6 +4,7 @@ AISDECODE="/usr/local/bin/ais-decode -j"
 BASENAME="/usr/bin/basename"
 BC=/usr/bin/bc
 CAT=/usr/bin/cat
+CP=/usr/bin/cp
 CURL=/usr/bin/curl
 GREP=/usr/bin/grep
 JQ=/usr/bin/jq
@@ -17,6 +18,7 @@ TAC=/usr/bin/tac
 TS="/usr/bin/ts %Y%m%dT%H%M%S"
 ZIP=/usr/bin/zip
 
+DUMP_DIR="/var/log/aislog'
 MY_NAME=$(${BASENAME} ${0})
 MY_TMPDIR="$(${MKTEMP} -d)"
 trap 'rm -rf -- "${MY_TMPDIR}"' EXIT
@@ -100,8 +102,16 @@ LLAT=
 LLON=
 MSG_COUNT=0
 
+# If the dump directory exist and a log file exists for today, then
+# we must have been stopped and re-started so recover the log file data
+# it into ${LOG}.
+#
+if [ -f "${DUMP_DIR}/${LOG_DATE}" ] ; then readarray LOG < "${DUMP_DIR}/${LOG_DATE}" ; fi 
+
+
 # Loop and block listening on the configured UDP port. Incoming
 # messages are read into <line>.
+#
 ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
   MSG_COUNT=$((MSG_COUNT + 1))
   MSG_DAY=`date +%j`
@@ -110,8 +120,7 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
   # being logged (LOG_DAY), then it is time to send the log out by
   # email. If debug mode is enabled, the we fake the same behaviour
   # after receipt of a few messages.
-  if ( [[ "${DEBUG}" == "yes" ]] && [[ ${MSG_COUNT} -eq 3 ]] ) || [[ "${MSG_DAY}" != "${LOG_DAY}" ]] ; then
-    # Create the WordPress tags we add to every post. 
+  if ( [[ "${DEBUG}" == "yes" ]] && [[ ${MSG_COUNT} -eq 3 ]] ) || [[ "${MSG_DAY}" != "${LOG_DAY}" ]] ; then    # Create the WordPress tags we add to every post. 
     WP_TAGS="ais,day,${LOG_DATE},${LOG_MONTH},${LOG_YEAR}"
 
     # Create email subject and body content.
@@ -151,6 +160,12 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
     [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: creating zip attachment"
     ZIP_ATTACHMENT="${MY_TMPDIR}/${LOG_DATE}.zip"
     ${ZIP} -q -j ${ZIP_ATTACHMENT} ${MY_TMPDIR}/*
+    # If the dump directory exists, then copy the zip file to the dump
+    # directory and delete any ais file stored there.
+    if [ -d "${DUMP_DIR}" ] ; then
+      ${CP} "${ZIP_ATTACHMENT}" "${DUMP_DIR}/"
+      ${RM} -f "${DUMP_DIR}/${LOG_DATE}.ais"
+    fi
 
     ${MIMECONSTRUCT} --to "${RECIPIENT}" --subject "${EMAIL_SUBJECT}" --encoding 8bit --string "${EMAIL_BODY}" --file-attach ${ZIP_ATTACHMENT}
     
@@ -177,7 +192,7 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
 
   if [[ "${LLAT}" != "${LAT}" ]] || [[ "${LLON}" != "${LON}" ]] ; then
     LOG+=("$(echo ${line} | ${TS})"$'\n')
-    if [ -d "/var/log/aislog" ] ; then echo ${LOG[@]} > "/var/log/aislog/${LOG_DATE}.ais" ; fi
+    if [ -d "${DUMP_DIR}" ] ; then echo ${LOG[@]} > "${DUMP_DIR}/${LOG_DATE}" ; fi
     [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: saving ${line}"
   else
     [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: discarding duplicate position"
@@ -205,7 +220,14 @@ exit
 #   is emailed to a specified recipient and a new log started for the
 #   new day.
 #
-#   The programs maintains a persistent internal configuration which
+#   By default, log data is accumulated in an internal buffer which
+#   will be lost should the program have to re-start for any reason.
+#   Manually creating the direcory '/var/log/aislog' (owned and
+#   writeable by the 'aislog_update' user/group) will force the program
+#   to create and use a persistent buffer in this location and also to
+#   cache as a zip file data emailed to the log recipient.
+#
+#   The program maintains a persistent internal configuration which
 #   can be displayed and set from the command line.
 #
 #   Once configured aislog-uploader is typically run as a service
