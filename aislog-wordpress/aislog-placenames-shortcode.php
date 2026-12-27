@@ -225,6 +225,15 @@ function shortcode($atts, $content = null) {
   $retval = ""; $startstop = array(false, false);
   $post = get_post(get_the_ID(), ARRAY_A);
 
+  /* If the 'cookies' attribute is true and the 'aislogyear' and
+   * 'aislogmonth' cookies are defined, then modify the 'url' attribute
+   * to the cookie selection.
+   */
+  if (($atts['cookies']??0 == 1) && (isset($_COOKIE['aislogyear'])) && (isset($_COOKIE['aislogmonth']))) {
+    $replacement = sprintf("%s%s", $_COOKIE['aislogyear'], ($_COOKIE['aislogmonth'] == '00')?'':$_COOKIE['aislogmonth']);
+    $atts['url'] = preg_replace('/\d\d\d\d\d?\d?/', $replacement, $atts['url']);
+  }
+
   $post['post_content'] = preg_replace('/<span hidden id="start\-location">.*<\/span>\n/', "", $post['post_content']);
   $post['post_content'] = preg_replace('/<span hidden id="stop\-location">.*<\/span>\n/', "", $post['post_content']);
   wp_update_post($post);
@@ -246,17 +255,17 @@ function shortcode($atts, $content = null) {
       for ($i = 0; $i < $zip->numFiles; $i++) {
         $name = $zip->getNameIndex($i);
         if (str_ends_with($name, '.ais')) {
-	        if ($start_ais_file == "") $start_ais_file = $name;
+          if ($start_ais_file == "") $start_ais_file = $name;
           $stop_ais_file = $name;
-	      }
+        }
       }
       if ($start_ais_file != "") {
-	      $log = SimpleAisDecoder::decode_file("{$zipurl}#{$start_ais_file}");
-	      $startstop[0] = get_start_place($log);
+        $log = SimpleAisDecoder::decode_file("{$zipurl}#{$start_ais_file}");
+        $startstop[0] = get_start_place($log);
       }
       if (($stop_ais_file != "") && ((($start_ais_file == $stop_ais_file) && (count($log) > 1)) || ($start_ais_file != $stop_ais_file))) {
-	      $log = SimpleAisDecoder::decode_file("{$zipurl}#{$stop_ais_file}");
-	      $startstop[1] = get_stop_place($log);
+        $log = SimpleAisDecoder::decode_file("{$zipurl}#{$stop_ais_file}");
+        $startstop[1] = get_stop_place($log);
       }
       if ($startstop[0] && (scope($atts['url']) == 'day')) $zip->addFromString('start.txt', $startstop[0]);
       if ($startstop[1] && (scope($atts['url']) == 'day')) $zip->addFromString('stop.txt', $startstop[1]);
