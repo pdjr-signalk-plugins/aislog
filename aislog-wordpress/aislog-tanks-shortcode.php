@@ -13,9 +13,11 @@ function render_tanks_attachment($url) {
     foreach ($json as $tanktype => $tankids) {
       foreach ($tankids as $tankid => $tank) {
         if (array_key_exists('currentLevel', $tank)) {
+          $currentLevel = ($tank['currentLevel']['value'] * 100);
+          $background = ($currentLevel < 0.1)?'#e00000':(($currentLevel < 0.2)?'#e0e000':'#e0e0e0)';
           $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
           $retval .= "<div style='flex: 0.5;'>Tank {$tankid} ({$tanktype})</div>\n";
-          $retval .= sprintf("<div style='flex: 0.5;'>%d %%</div>\n", ($tank['currentLevel']['value'] * 100));
+          $retval .= sprintf("<div style='flex: 0.5;'>%d %%</div>\n", $currentLevel);
           $retval .= "</div>\n";
         }
       }

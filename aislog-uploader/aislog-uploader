@@ -294,3 +294,17 @@ exit
 #   -v
 #   engages verbose mode in which diagnostic messages are printed to
 #   standard output.
+#
+# USING A LOCAL CACHE
+#   By default aislog_uploader maintains an in-memory buffer of
+#   logged AIS data which is vulnerable to loss in case of program
+#   interruption. The script variable CACHE_DIR specifies a directory
+#   (/var/log/aislog by default) whose presence can be used to invoke a
+#   persistent cache of log data. The following commands will suffice:
+#
+#       $> sudo mkdir /var/log/aislog
+#       $> sudo chgrp aislog-uploader /var/log/aislog
+#       $> sudo chmod 774 /var/log/aislog
+#
+# AUTHOR
+#   Paul Reeve <preeve_at_pdjr_dot_eu>

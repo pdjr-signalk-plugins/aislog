@@ -6,7 +6,7 @@ positional duplicates, and collates filtered reports into a daily log.
 
 At end-of-day the daily log and any additionally specified attachments
 are assembled into a zip archive which is emailed to a nominated
-recipient.
+recipient. Optionally, each daily log can be saved to a local cache.
 
 ## Installation
 

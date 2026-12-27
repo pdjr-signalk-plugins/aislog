@@ -9,7 +9,8 @@ present AIS position reports as a consolidated log of ship's data.
 **aislog-uploader** is small, stand-alone, server that listens on a
 UDP port for incoming AIS position reports, discards duplicates, and
 assembles a daily log which at the end of each day is emailed away for
-archiving or further processing.
+archiving or further processing. A copy of each log can be cached
+locally if desired.
 
 Additional attachments can be added to the end-of-day upload: these
 can be local files or the results of requests to local or remote
