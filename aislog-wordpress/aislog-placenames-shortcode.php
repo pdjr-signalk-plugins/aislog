@@ -202,6 +202,13 @@ function get_stop_place($log) {
   return($retval);
 }
 
+function scope($url) {
+  if (preg_match('/\d\d\d\d\d\d\d\d\.zip/', $url)) return('day');
+  if (preg_match('/\d\d\d\d\d\d\.zip/', $url)) return('month');
+  if (preg_match('/\d\d\d\d\.zip/', $url)) return('year');
+  retval(false);
+}
+
 /**********************************************************************
  * Returns a string representing the start and stop locations of the
  * vessel as recorded in the files 'start.txt' and 'stop.txt' within
@@ -231,26 +238,28 @@ function shortcode($atts, $content = null) {
   $start_name_file = "";
   $end_name_file = "";
   if ($zip->open($zippath)) {
-    $startstop[0] = $zip->getFromName('start.txt');
-    $startstop[1] = $zip->getFromName('stop.txt');
+    if (scope($atts['url']) == ' day') {
+      $startstop[0] = $zip->getFromName('start.txt');
+      $startstop[1] = $zip->getFromName('stop.txt');
+    }
     if ($startstop[0] === false) {
       for ($i = 0; $i < $zip->numFiles; $i++) {
         $name = $zip->getNameIndex($i);
         if (str_ends_with($name, '.ais')) {
-	  if ($start_ais_file == "") $start_ais_file = $name;
+	        if ($start_ais_file == "") $start_ais_file = $name;
           $stop_ais_file = $name;
-	}
+	      }
       }
       if ($start_ais_file != "") {
-	$log = SimpleAisDecoder::decode_file("{$zipurl}#{$start_ais_file}");
-	$startstop[0] = get_start_place($log);
+	      $log = SimpleAisDecoder::decode_file("{$zipurl}#{$start_ais_file}");
+	      $startstop[0] = get_start_place($log);
       }
       if (($stop_ais_file != "") && ((($start_ais_file == $stop_ais_file) && (count($log) > 1)) || ($start_ais_file != $stop_ais_file))) {
-	$log = SimpleAisDecoder::decode_file("{$zipurl}#{$stop_ais_file}");
-	$startstop[1] = get_stop_place($log);
+	      $log = SimpleAisDecoder::decode_file("{$zipurl}#{$stop_ais_file}");
+	      $startstop[1] = get_stop_place($log);
       }
-      if ($startstop[0]) $zip->addFromString('start.txt', $startstop[0]);
-      if ($startstop[1]) $zip->addFromString('stop.txt', $startstop[1]);
+      if ($startstop[0] && (scope($atts['url']) == 'day')) $zip->addFromString('start.txt', $startstop[0]);
+      if ($startstop[1] && (scope($atts['url']) == 'day')) $zip->addFromString('stop.txt', $startstop[1]);
     }
     $zip->close();
   }

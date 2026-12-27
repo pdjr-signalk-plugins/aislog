@@ -108,7 +108,7 @@ MSG_COUNT=0
 # and re-started so recover any persisted data into ${LOG}.
 #
 if [ -f "${DUMP_DIR}/${LOG_DATE}" ] ; then 
-  [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: recovering log data from ${DUMP_DIR}/${LOG_DATE}"
+  [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: recovering cached data from ${DUMP_DIR}/${LOG_DATE}"
   readarray LOG < "${DUMP_DIR}/${LOG_DATE}"
 fi 
 
@@ -210,8 +210,6 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
     [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: discarding duplicate position"
   fi
 
-  LLAT=${LAT}
-  LLON=${LON}
 done
 
 exit
