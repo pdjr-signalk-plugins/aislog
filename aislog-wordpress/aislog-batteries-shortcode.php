@@ -26,23 +26,25 @@ function shortcode($atts, $content = null) {
   $retval = "";
 
   if (($atts['cookies']??0 == 1) && (isset($_COOKIE['aislogyear'])) && (isset($_COOKIE['aislogmonth']))) {
-    $replacement = sprintf("%s%s", $_COOKIE['aislogyear'], ($_COOKIE['aislogmonth'] == '00')?'':$_COOKIE['aislogmonth']);
-    $atts['url'] = preg_replace('/\d\d\d\d\d?\d?/', $replacement, $atts['url']);
+    $atts['url'] = sprintf("zip://%4s%2s.zip", $_COOKIE('aislogyear'), $_COOKIE('aislogmonth'));
   }
-  
-  if (($atts['url']) && (str_starts_with($atts['url'], 'zip://'))) {
-    $zipurl = array_shift(explode('#', $atts['url']));
-    $zippath = str_replace('zip://', '', $zipurl);
-    $zip = new \ZipArchive();
-    if ($zip->open($zippath)) {
-      $filenames = array(); for ($i = 0; $i < $zip->numFiles; $i++) if (str_ends_with($zip->getNameIndex($i), '.batteries')) $filenames[] = $zip->getNameIndex($i);
-      for ($i = 0; $i < count($filenames); $i++) {
-        $retval .= "<div id='aislog-batteries' style='display: flex; flex-direction: column; width: 100%; background: #e0e0e0; margin-top: 20px;'>\n";
-        $retval .= render_batteries_attachment("{$zipurl}#{$filenames[$i]}");
-        $retval .= "</div>\n";
-      }
-    }
-  }
+
+  if ($atts['url']) {
+    if (str_starts_with($atts['url'], 'zip://')) {
+      $zippath = str_replace('zip://', '', array_shift(explode('#', $atts['url'])));
+      if (! str_starts_with($zippath, wp_get_upload_dir()['path'])) $zippath = sprintf("%s/%s", wp_get_upload_dir()['path'], $zippath);
+      if (file_exists($zippath)) {
+        $zip = new ZipArchive();
+        if ($zip->open($zippath)) {
+          $filenames = array(); for ($i = 0; $i < $zip->numFiles; $i++) if (str_ends_with($zip->getNameIndex($i), '.batteries')) $filenames[] = $zip->getNameIndex($i);
+          for ($i = 0; $i < count($filenames); $i++) {
+            $retval .= "<div id='aislog-batteries' style='display: flex; flex-direction: column; width: 100%; background: #e0e0e0; margin-top: 20px;'>\n";
+            $retval .= render_batteries_attachment("zip://{$zipath}#{$filenames[$i]}");
+            $retval .= "</div>\n";
+          }
+      } else $retval = "missing zip file";
+    } else $retval = "malformed url";
+  } else $retval = "malformed shortcode";
   return($retval);
 }
 
