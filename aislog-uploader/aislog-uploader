@@ -172,7 +172,7 @@ ${SOCAT} -u UDP-RECV:${PORT} STDOUT | while IFS= read -r line ; do
     if [ -d "${DUMP_DIR}" ] ; then
       [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: making a persistent local copy of the zip attachment"
       ${CP} "${ZIP_ATTACHMENT}" "${DUMP_DIR}/"
-      ${RM} -f "${DUMP_DIR}/${LOG_DATE}.ais"
+      ${RM} -f "${DUMP_DIR}/${LOG_DATE}"
     fi
 
     [[ "${VERBOSE}" == "yes" ]] && echo "${MY_NAME}[$$]: sending log email and attachment"
