@@ -371,34 +371,39 @@ function shortcode($atts, $content = null) {
   $distance_travelled = 0;
   $engine_runtime = 0;
 
-  /* If the 'cookies' attribute is true and the 'aislogyear' and
-   * 'aislogmonth' cookies are defined, then modify the 'url' attribute
-   * to the cookie selection.
+   /* If the 'cookies' attribute is true and the 'aislogyear' and
+   * 'aislogmonth' cookies are defined, then create $atts['url'] from
+   * the cookie values.
    */
   if (($atts['cookies']??0 == 1) && (isset($_COOKIE['aislogyear'])) && (isset($_COOKIE['aislogmonth']))) {
-    $replacement = sprintf("%s%s", $_COOKIE['aislogyear'], ($_COOKIE['aislogmonth'] == '00')?'':$_COOKIE['aislogmonth']);
-    $atts['url'] = preg_replace('/\d\d\d\d\d?\d?/', $replacement, $atts['url']);
+    $atts['url'] = sprintf("zip://%4s%2s.zip", $_COOKIE('aislogyear'), $_COOKIE('aislogmonth'));
   }
-  
-  if (($atts['url']) && (str_starts_with($atts['url'], 'zip://'))) {
-    $zipurl = array_shift(explode('#', $atts['url']));
-    $zippath = str_replace('zip://', '', $zipurl);
-    $zip = new \ZipArchive();
-    if ($zip->open($zippath)) {
-      $filenames = array(); for ($i = 0; $i < $zip->numFiles; $i++) if (str_ends_with($zip->getNameIndex($i), '.ais')) $filenames[] = $zip->getNameIndex($i);
-      $retval .= "[leaflet-map fitbounds]\n";
-      for ($i = 0; $i < count($filenames); $i++) {
-        $aisurl = "{$zipurl}#{$filenames[$i]}";
-        $log = SimpleAisDecoder::decode_file($aisurl, $ais_decoder_overrides);
-        if ($log) {
-          $retval .= render_leaflet_line($log, array_shift(explode('.', $filenames[$i])), url_scope($atts['url']));
-          $retval .= render_leaflet_markers($log, array_shift(explode('.', $filenames[$i])), url_scope($atts['url']), ($i == 0), ($i == (count($filenames)-1)));
-          $distance_travelled += distance_travelled($log);
-          $engine_runtime += engine_runtime($log);
+
+  if ($atts['url']) {
+    if (str_starts_with($atts['url'], 'zip://')) {
+      $atts['url'] = array_shift(explode('#', $atts['url']));
+      $zippath = str_replace('zip://', '', $atts['url']);
+      if (! str_starts_with($zippath, wp_get_upload_dir()['path'])) $zippath = sprintf("%s/%s", wp_get_upload_dir()['path'], $zippath);
+      if (file_exists($zippath)) {
+        $zip = new ZipArchive();
+        if ($zip->open($zippath)) {
+          $filenames = array(); for ($i = 0; $i < $zip->numFiles; $i++) if (str_ends_with($zip->getNameIndex($i), '.ais')) $filenames[] = $zip->getNameIndex($i);
+          $retval .= "[leaflet-map fitbounds]\n";
+          for ($i = 0; $i < count($filenames); $i++) {
+            $aispath = "zip://{$zippath}#{$filenames[$i]}";
+            $log = SimpleAisDecoder::decode_file($aispath, $ais_decoder_overrides);
+            if ($log) {
+              $retval .= render_leaflet_line($log, array_shift(explode('.', $filenames[$i])), url_scope($atts['url']));
+              $retval .= render_leaflet_markers($log, array_shift(explode('.', $filenames[$i])), url_scope($atts['url']), ($i == 0), ($i == (count($filenames)-1)));
+              $distance_travelled += distance_travelled($log);
+              $engine_runtime += engine_runtime($log);
+            }
+          }
+          $zip->close();
         }
-      }
-    }
-  }
+      } else $retval = "missing zip file";
+    } else $retval = "malformed url";
+  } else $retval = "Malformed shortcode";
   $retval .= render_log_abstract($distance_travelled, $engine_runtime);
   return(do_shortcode($retval));
 }
