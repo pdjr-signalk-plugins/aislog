@@ -1,6 +1,6 @@
 <?php
-
 namespace PDJR\AisLogConsumptionShortcode;
+use ZipArchive;
 
 /**********************************************************************
  * aislog-consumption-shortcode.php (c) 2026 Paul Reeve
