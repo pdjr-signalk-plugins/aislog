@@ -223,57 +223,62 @@ function scope($url) {
 function shortcode($atts, $content = null) {
   global $ais_decoder_overrides;
   $retval = ""; $startstop = array(false, false);
+
   $post = get_post(get_the_ID(), ARRAY_A);
-
-  /* If the 'cookies' attribute is true and the 'aislogyear' and
-   * 'aislogmonth' cookies are defined, then modify the 'url' attribute
-   * to the cookie selection.
-   */
-  if (($atts['cookies']??0 == 1) && (isset($_COOKIE['aislogyear'])) && (isset($_COOKIE['aislogmonth']))) {
-    $replacement = sprintf("%s%s", $_COOKIE['aislogyear'], ($_COOKIE['aislogmonth'] == '00')?'':$_COOKIE['aislogmonth']);
-    $atts['url'] = preg_replace('/\d\d\d\d\d?\d?/', $replacement, $atts['url']);
-  }
-
   $post['post_content'] = preg_replace('/<span hidden id="start\-location">.*<\/span>\n/', "", $post['post_content']);
   $post['post_content'] = preg_replace('/<span hidden id="stop\-location">.*<\/span>\n/', "", $post['post_content']);
   wp_update_post($post);
-  //return("processed");
 
-  $zipurl = array_shift(explode('#', $atts['url']));
-  $zippath = str_replace('zip://', '', $zipurl);
-  $zip = new ZipArchive();
-  $start_ais_file = "";
-  $end_ais_file = "";
-  $start_name_file = "";
-  $end_name_file = "";
-  if ($zip->open($zippath)) {
-    if (scope($atts['url']) == ' day') {
-      $startstop[0] = $zip->getFromName('start.txt');
-      $startstop[1] = $zip->getFromName('stop.txt');
-    }
-    if ($startstop[0] === false) {
-      for ($i = 0; $i < $zip->numFiles; $i++) {
-        $name = $zip->getNameIndex($i);
-        if (str_ends_with($name, '.ais')) {
-          if ($start_ais_file == "") $start_ais_file = $name;
-          $stop_ais_file = $name;
-        }
-      }
-      if ($start_ais_file != "") {
-        $log = SimpleAisDecoder::decode_file("{$zipurl}#{$start_ais_file}");
-        $startstop[0] = get_start_place($log);
-      }
-      if (($stop_ais_file != "") && ((($start_ais_file == $stop_ais_file) && (count($log) > 1)) || ($start_ais_file != $stop_ais_file))) {
-        $log = SimpleAisDecoder::decode_file("{$zipurl}#{$stop_ais_file}");
-        $startstop[1] = get_stop_place($log);
-      }
-      if ($startstop[0] && (scope($atts['url']) == 'day')) $zip->addFromString('start.txt', $startstop[0]);
-      if ($startstop[1] && (scope($atts['url']) == 'day')) $zip->addFromString('stop.txt', $startstop[1]);
-    }
-    $zip->close();
+  /* If the 'cookies' attribute is true and the 'aislogyear' and
+   * 'aislogmonth' cookies are defined, then create $atts['url'] from
+   * the cookie values.
+   */
+  if (($atts['cookies']??0 == 1) && (isset($_COOKIE['aislogyear'])) && (isset($_COOKIE['aislogmonth']))) {
+    $atts['url'] = sprintf("zip://%4s%2s.zip", $_COOKIE('aislogyear'), $_COOKIE('aislogmonth'));
   }
-  if ($startstop[0]) $retval .= $startstop[0];
-  if ($startstop[1]) $retval .= " to {$startstop[1]}";
+
+  if ($atts['url']) {
+    if (str_starts_with($atts['url'], 'zip://')) {
+      $atts['url'] = array_shift(explode('#', $atts['url']));
+      $zippath = str_replace('zip://', '', $atts['url']);
+      if (! str_starts_with($zippath, wp_get_upload_dir()['path'])) $zippath = sprintf("%s/%s", wp_get_upload_dir()['path'], $zippath);
+      if (file_exists($zippath)) {
+        $zip = new ZipArchive();
+        $first_ais_file = "";
+        $last_ais_file = "";
+        $start_name_file = "";
+        $end_name_file = "";
+        if ($zip->open($zippath)) {
+          if (scope($zippath) == ' day') {
+            $startstop[0] = $zip->getFromName('start.txt');
+            $startstop[1] = $zip->getFromName('stop.txt');
+          }
+          if ($startstop[0] === false) {
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+              $name = $zip->getNameIndex($i);
+              if (str_ends_with($name, '.ais')) {
+                if ($first_ais_file == "") $first_ais_file = $name;
+                $last_ais_file = $name;
+              }
+            }
+            if ($first_ais_file != "") {
+              $log = SimpleAisDecoder::decode_file("zip://{$zippath}#{$first_ais_file}");
+              $startstop[0] = get_start_place($log);
+            }
+            if (($last_ais_file != "") && ((($last_ais_file == $first_ais_file) && (count($log) > 1)) || ($first_ais_file != $last_ais_file))) {
+              $log = SimpleAisDecoder::decode_file("zip://{$zippath}#{$last_ais_file}");
+              $startstop[1] = get_stop_place($log);
+            }
+            if ($startstop[0] && (scope($zippath == 'day'))) $zip->addFromString('start.txt', $startstop[0]);
+            if ($startstop[1] && (scope($zippath == 'day'))) $zip->addFromString('stop.txt', $startstop[1]);
+          } 
+          $zip->close();
+        }
+        if ($startstop[0]) $retval .= $startstop[0];
+        if ($startstop[1]) $retval .= " to {$startstop[1]}";
+      } else $retval = "missing zip file";
+    } else $retval = "malformed url";
+  } else $retval = "Malformed shortcode";
   return($retval);
 }
 
