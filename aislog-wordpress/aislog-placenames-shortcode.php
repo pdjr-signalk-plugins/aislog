@@ -206,7 +206,7 @@ function scope($url) {
   if (preg_match('/\d\d\d\d\d\d\d\d\.zip/', $url)) return('day');
   if (preg_match('/\d\d\d\d\d\d\.zip/', $url)) return('month');
   if (preg_match('/\d\d\d\d\.zip/', $url)) return('year');
-  retval(false);
+  return(false);
 }
 
 /**********************************************************************
