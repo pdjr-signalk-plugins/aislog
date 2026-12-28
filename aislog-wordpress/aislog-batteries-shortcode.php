@@ -1,6 +1,6 @@
 <?php
-
 namespace PDJR\AisLogBatteriesShortcode;
+use ZipArchive;
 
 /**********************************************************************
  * aislog-batteries-shortcode.php (c) 2026 Paul Reeve
@@ -39,9 +39,10 @@ function shortcode($atts, $content = null) {
           $filenames = array(); for ($i = 0; $i < $zip->numFiles; $i++) if (str_ends_with($zip->getNameIndex($i), '.batteries')) $filenames[] = $zip->getNameIndex($i);
           for ($i = 0; $i < count($filenames); $i++) {
             $retval .= "<div id='aislog-batteries' style='display: flex; flex-direction: column; width: 100%; background: #e0e0e0; margin-top: 20px;'>\n";
-            $retval .= render_batteries_attachment("zip://{$zipath}#{$filenames[$i]}");
+            $retval .= render_batteries_attachment("zip://{$zippath}#{$filenames[$i]}");
             $retval .= "</div>\n";
           }
+	}
       } else $retval = "missing zip file";
     } else $retval = "malformed url";
   } else $retval = "malformed shortcode";
