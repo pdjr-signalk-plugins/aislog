@@ -25,6 +25,7 @@ function post_before($post) {
   if (!empty($attachments)) {
     foreach ($attachments as $attachmentId => $attachment) {
       $attachmentPathname = get_attached_file($attachmentId);
+      $attachmentFilename = pathinfo($attachmentPathname, PATHINFO_BASENAME);
       $attachmentExtension = pathinfo($attachmentPathname, PATHINFO_EXTENSION);
       if ($attachmentExtension == "zip") {
         $zip = new \ZipArchive;
@@ -32,7 +33,7 @@ function post_before($post) {
           for ($i = 0; $i < $zip->numFiles; $i++) {
 	          $name = $zip->getNameIndex($i);
 	          $shortcode = pathinfo($zip->getNameIndex($i), PATHINFO_EXTENSION);
-	          $url = sprintf("zip://%s", $attachmentPathname); 
+	          $url = sprintf("zip://%s#%s", $attachmentFilename, $name ); 
             $newContent .= sprintf("[%s url='%s']<br>\n", $shortcode, $url);
 	          if ($shortcode == 'ais') $prefix = sprintf("[placenames url='%s']", $url);
 	        }
