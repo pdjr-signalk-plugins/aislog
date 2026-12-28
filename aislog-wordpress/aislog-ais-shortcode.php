@@ -1,6 +1,7 @@
 <?php
 
 namespace PDJR\AisLogAisShortcode;
+use ZipArchive;
 
 /**********************************************************************
  * aislog-ais-shortcode.php (c) 2026 Paul Reeve
