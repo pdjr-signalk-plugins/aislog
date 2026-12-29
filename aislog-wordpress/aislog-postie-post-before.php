@@ -35,7 +35,7 @@ function post_before($post) {
 	          $shortcode = pathinfo($zip->getNameIndex($i), PATHINFO_EXTENSION);
 	          $url = sprintf("zip://%s#%s", $attachmentFilename, $name ); 
             $newContent .= sprintf("[%s url='%s']<br>\n", $shortcode, $url);
-	          if ($shortcode == 'ais') $prefix = sprintf("[placenames url='%s']", $url);
+	          if ($shortcode == 'ais') $prefix = sprintf("[placenames url='zip://%s']", $attachmentFilename);
 	        }
 	      }
       }
