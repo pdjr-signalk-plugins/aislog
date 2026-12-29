@@ -278,7 +278,7 @@ function shortcode($atts, $content = null) {
         if ($startstop[1]) $retval .= " to {$startstop[1]}";
       } else $retval = "missing zip file";
     } else $retval = "malformed url";
-  } else $retval = "Malformed shortcode";
+  } else $retval = "malformed shortcode";
   return($retval);
 }
 
