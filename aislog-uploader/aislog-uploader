@@ -30,7 +30,7 @@ DEBUG=no
 PORT=12345
 RECIPIENT=wordpress@pdjr.eu
 VERBOSE=no
-ACCURACY=4
+ACCURACY=5
 
 while [ "${1}" != "" ] ; do
   case ${1} in
