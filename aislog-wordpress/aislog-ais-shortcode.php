@@ -382,8 +382,7 @@ function shortcode($atts, $content = null) {
 
   if ($atts['url']) {
     if (str_starts_with($atts['url'], 'zip://')) {
-      $atts['url'] = array_shift(explode('#', $atts['url']));
-      $zippath = str_replace('zip://', '', $atts['url']);
+      $zippath = str_replace('zip://', '', array_shift(explode('#', $atts['url'])));
       if (! str_starts_with($zippath, wp_get_upload_dir()['path'])) $zippath = sprintf("%s/%s", wp_get_upload_dir()['path'], $zippath);
       if (file_exists($zippath)) {
         $zip = new ZipArchive();
