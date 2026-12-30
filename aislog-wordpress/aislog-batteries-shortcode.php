@@ -13,7 +13,7 @@
  */
 
 namespace PDJR\AisLogBatteriesShortcode;
-use function PDJR\AisLog\render_zip_shortcode;
+use function PDJR\AisLog\render_zipped_json_helper;
 
 defined('ABSPATH') || exit;
 
@@ -38,4 +38,4 @@ function render_batteries_data(array $json): string {
   return $retval;
 }
 
-add_shortcode('batteries', function($atts) { return render_zip_shortcode($atts, 'batteries', __NAMESPACE__ . '\render_batteries_data'); });
+add_shortcode('batteries', function($atts) { return render_zipped_json_helper($atts, 'batteries', __NAMESPACE__ . '\render_batteries_data'); });

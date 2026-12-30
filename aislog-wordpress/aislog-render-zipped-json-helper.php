@@ -5,15 +5,15 @@ use ZipArchive;
 defined('ABSPATH') || exit;
 
 /**
- * Shared handler for shortcodes that extract and render files from a zip archive.
+ * Shared handler for shortcodes that extract and render JSON files from a zip archive.
  *
- * @param array    $atts           Shortcode attributes passed by WordPress.
- * @param string   $shortcode_name Name of the shortcode (for shortcode_atts filtering).
- * @param callable $renderer       Callback receiving decoded JSON array and returning HTML.
+ * @param array    $atts      Shortcode attributes passed by WordPress.
+ * @param string   $name      Name of the shortcode (for shortcode_atts filtering).
+ * @param callable $renderer  Callback receiving decoded JSON array and returning HTML.
  * @return string
  */
-function render_zip_shortcode(array $atts, string $shortcode_name, callable $renderer): string {
-    $atts = shortcode_atts(['url' => '', 'cookies' => 0], $atts, $shortcode_name);
+function render_zipped_json_helper(array $atts, string $name, callable $renderer): string {
+    $atts = shortcode_atts(['url' => '', 'cookies' => 0], $atts, $name);
 
     if ((int) $atts['cookies'] === 1) {
         if (
@@ -53,14 +53,14 @@ function render_zip_shortcode(array $atts, string $shortcode_name, callable $ren
     $retval = '';
     for ($i = 0; $i < $zip->numFiles; $i++) {
         $filename = $zip->getNameIndex($i);
-        if (str_ends_with($filename, '.' . $shortcode_name)) {
+        if (str_ends_with($filename, '.' . $name)) {
             $contents = $zip->getFromIndex($i);
             if ($contents !== false) {
                 $json = json_decode($contents, true);
                 if (is_array($json)) {
                     $retval .= sprintf(
                         "<div class='%s' style='display: flex; flex-direction: column; width: 100%%; background: #e0e0e0; margin-top: 20px;'>\n%s</div>\n",
-                        esc_attr('aislog-' . $shortcode_name),
+                        esc_attr('aislog-' . $name),
                         $renderer($json)
                     );
                 }

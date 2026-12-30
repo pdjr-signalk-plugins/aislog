@@ -13,7 +13,7 @@
  */
 
 namespace PDJR\AisLogConsumptionShortcode;
-use function PDJR\AisLog\render_zip_shortcode;
+use function PDJR\AisLog\render_zipped_json_helper;
 
 defined('ABSPATH') || exit;
 
@@ -27,4 +27,4 @@ function render_consumption_data(array $json): string {
   return($retval);
 }
 
-add_shortcode('consumption', function($atts) { return render_zip_shortcode($atts, 'consumption', __NAMESPACE__ . '\render_consumption_data'); });
+add_shortcode('consumption', function($atts) { return render_zipped_json_helper($atts, 'consumption', __NAMESPACE__ . '\render_consumption_data'); });

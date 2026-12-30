@@ -13,7 +13,7 @@
  */
 
 namespace PDJR\AisLogSolarShortcode;
-use function PDJR\AisLog\render_zip_shortcode;
+use function PDJR\AisLog\render_zipped_json_helper;
 
 defined('ABSPATH') || exit;
 
@@ -49,5 +49,5 @@ function render_solar_data(array $json): string {
   return($retval);
 }
 
-add_shortcode('solar', function($atts) { return render_zip_shortcode($atts, 'solar', __NAMESPACE__ . '\render_solar_data'); });
+add_shortcode('solar', function($atts) { return render_zipped_json_helper($atts, 'solar', __NAMESPACE__ . '\render_solar_data'); });
   
