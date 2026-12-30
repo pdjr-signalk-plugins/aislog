@@ -1,6 +1,21 @@
 <?php
+/**
+ * Plugin Name:       AIS Log Solar Shortcode
+ * Plugin URI:        https://github.com/pdjr-miscellaneous/aislog
+ * Description:       Implements the [solar url='...'] shortcode to display solar power data from zipped .solar JSON logs.
+ * Version:           1.0.0
+ * Requires at least: 6.0
+ * Requires PHP:      8.0
+ * Author:            Paul Reeve
+ * License:           GPL-2.0-or-later
+ * License URI:       https://gnu.org
+ * Text Domain:       aislog-solar-shortcode
+ */
+
 namespace PDJR\AisLogSolarShortcode;
 use ZipArchive;
+
+defined('ABSPATH') || exit;
 
 /**********************************************************************
  * aislog-solar-shortcode.php (c) 2026 Paul Reeve
@@ -9,47 +24,56 @@ use ZipArchive;
 
 function render_solar_attachment($url) {
   $retval = "";
-  if ($json = json_decode(file_get_contents($url), true)) {
-    $totalYield = 0;
-    foreach ($json as $solarId => $solar) {
-      if (array_key_exists('yieldYesterday', $solar)) {
-        $yieldYesterday = ($solar['yieldYesterday']['value'] / 3600000);
-        $totalYield += $yieldYesterday;
-        $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
-        $retval .= "<div style='flex: 0.5;'>Solar controller {$solarId}</div>\n";
-        $retval .= sprintf("<div style='flex: 0.5;'>%0.2f&nbsp;kWh</div>\n", $yieldYesterday);
-        $retval .= "</div>";
+
+  if (($contents = file_get_contents($url)) !== false) {
+    if ($json = json_decode($contents($url), true)) {
+      $totalYield = 0;
+      foreach ($json as $solarId => $solar) {
+        if (array_key_exists('yieldYesterday', $solar)) {
+          $yieldYesterday = ($solar['yieldYesterday']['value'] / 3600000);
+          $totalYield += $yieldYesterday;
+          $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
+          $retval .= "<div style='flex: 0.5;'>Solar controller {$solarId}</div>\n";
+          $retval .= sprintf("<div style='flex: 0.5;'>%0.2f&nbsp;kWh</div>\n", $yieldYesterday);
+          $retval .= "</div>";
+        }
       }
-    }
-    if ($totalYield != $yieldYesterday) {
-      $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
-      $retval .= "<div style='flex: 0.5;'>Total</div>\n";
-      $retval .= sprintf("<div style='flex: 0.5;'>%0.2f&nbsp;kWh</div>\n", $totalYield);
-      $retval .= "</div>\n";
+      if ($totalYield != $yieldYesterday) {
+        $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
+        $retval .= "<div style='flex: 0.5;'>Total</div>\n";
+        $retval .= sprintf("<div style='flex: 0.5;'>%0.2f&nbsp;kWh</div>\n", $totalYield);
+        $retval .= "</div>\n";
+      }
     }
   }
   return($retval);
 }
 
 function shortcode($atts, $content = null) {
+  $atts = shortcode_atts(array('url' => '', 'cookies' => 0), $atts, 'solar');
   $retval = "";
 
-   if ((($atts['cookies']??0) == 1) && (isset($_COOKIE['aislogyear'])) && (isset($_COOKIE['aislogmonth']))) {
-    $atts['url'] = sprintf("zip://%s%s.zip", $_COOKIE['aislogyear'], ($_COOKIE['aislogmonth'] == '00')?'':$_COOKIE['aislogmonth']);
+  if ($atts['cookies'] == 1) {
+    if (isset($_COOKIE['aislogyear']) && preg_match('/^\d\d\d\d\z/', $_COOKIE['aislogyear'])) {
+      if (isset($_COOKIE['aislogmonth']) && preg_match('/^\d\d\z/', $_COOKIE['aislogmonth'])) {
+        $atts['url'] = sprintf("zip://%s%s.zip", $_COOKIE['aislogyear'], ($_COOKIE['aislogmonth'] == '00')?'':$_COOKIE['aislogmonth']);
+      }
+    }
   }
 
-  if (!empty($atts['url'])) {
-    if (str_starts_with($atts['url'], 'zip://')) {
-      $zippath = str_replace('zip://', '', explode('#', $atts['url'])[0]);
-      if (! str_starts_with($zippath, wp_get_upload_dir()['path'])) $zippath = sprintf("%s/%s", wp_get_upload_dir()['path'], $zippath);
-      if (file_exists($zippath)) {
+  if (!empty($atts['url']) && str_starts_with($atts['url'], 'zip://')) {
+    if (($upload_dir = realpath(wp_get_upload_dir()['path'])) !== false) {
+      $raw_path = str_replace('zip://', '', explode('#', $atts['url'])[0]);
+      if (!str_starts_with($raw_path, $upload_dir . DIRECTORY_SEPARATOR)) $raw_path = sprintf("%s/%s", $upload_dir, ltrim($raw_path, '/'));
+      $zippath = realpath($raw_path);
+      if ($zippath !== false && str_starts_with($zippath, $upload_dir . DIRECTORY_SEPARATOR)) {
         $zip = new ZipArchive();
         if ($zip->open($zippath) === true) {
           $filenames = array(); for ($i = 0; $i < $zip->numFiles; $i++) if (str_ends_with($zip->getNameIndex($i), '.solar')) $filenames[] = $zip->getNameIndex($i);
           $zip->close();
-          for ($i = 0; $i < count($filenames); $i++) {
+          foreach ($filenames as $filename) {
             $retval .= "<div class='aislog-solar' style='display: flex; flex-direction: column; width: 100%; background: #e0e0e0; margin-top: 20px;'>\n";
-            $retval .= render_solar_attachment("zip://{$zippath}#{$filenames[$i]}");
+            $retval .= render_solar_attachment("zip://{$zippath}#{$filename}");
             $retval .= "</div>\n";
           }
         }
@@ -60,5 +84,3 @@ function shortcode($atts, $content = null) {
 }
 
 add_shortcode('solar', __NAMESPACE__ . '\shortcode');
-
-?>

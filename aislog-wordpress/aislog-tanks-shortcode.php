@@ -23,7 +23,7 @@ function render_tanks_attachment($url) {
   if (($contents = file_get_contents($url)) !== false) {
     if ($json = json_decode($contents, true)) {
       foreach ($json as $tanktype => $tankids) {
-	if (!is_array($tankids)) continue;
+	      if (!is_array($tankids)) continue;
         foreach ($tankids as $tankid => $tank) {
           if (array_key_exists('currentLevel', $tank)) {
             $currentLevel = ($tank['currentLevel']['value'] * 100);
@@ -74,4 +74,3 @@ function shortcode($atts, $content = null) {
 }
 
 add_shortcode('tanks', __NAMESPACE__ . '\shortcode');
-
