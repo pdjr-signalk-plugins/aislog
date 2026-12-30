@@ -181,8 +181,8 @@ function render_zipped_ais_helper(array $atts, string $name, callable $renderer)
     if (str_ends_with($filename, '.' . $name)) {
       $contents = $zip->getFromIndex($i);
       if ($contents !== false) {
-        $lines = preg_split('/\R/', $content);
-        $json = SimpleAisDecoder::decodeArray($lines);
+        $lines = preg_split('/\R/', $contents);
+        $json = SimpleAisDecoder::decode_array($lines);
         if (is_array($json)) $json_array[] = $json;
       }
     }

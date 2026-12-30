@@ -1,23 +1,20 @@
 <?php
-namespace PDJR\AisLogPlacenamesShortcode;
-use ZipArchive;
-
-/**********************************************************************
- * aislog-placenames-shortcode.php (c) 2026 Paul Reeve
- * WordPress plugin implementing the [placenames url='...'] shortcode.
- * 
- * <url> must specify an aislog zip archive.
- * 
- * Returns a string of the form:
- *
- *  "start_location_name"
- * 
- * if the archive contains a single position, or of the form
- *
- *  "start_location_name to stop_location_name"
- *
- * if the archive contains multiple positions.
+/**
+ * Plugin Name:       AIS Log Placenames Shortcode
+ * Plugin URI:        https://github.com/pdjr-miscellaneous/aislog
+ * Description:       Implements the [placenames url='...'] shortcode to display start and stop locations represented by zipped .ais AIS logs.
+ * Version:           1.0.0
+ * Requires at least: 6.0
+ * Requires PHP:      8.0
+ * Author:            Paul Reeve
+ * License:           GPL-2.0-or-later
+ * License URI:       https://gnu.org
+ * Text Domain:       aislog-placenames-shortcode
  */
+
+namespace PDJR\AisLogPlacenamesShortcode;
+use function PDJR\AisLog\render_zipped_ais_helper;
+use ZipArchive;
 
 // Address of the OpenStreetMap reverse lookup service.
 $nominatum_url = 'https://nominatim.openstreetmap.org/reverse?';
@@ -106,6 +103,5 @@ function render_placenames(array $json, string $scope, $zip): string {
   return($retval); 
 }
 
-add_shortcode('placenames', function($atts) { aislog_render_zipped_ais_helper($argv, 'placenames', __NAMESPACE__ . '\render_placenames'); });
+add_shortcode('placenames', function($atts) { return render_zipped_ais_helper($atts, 'ais', __NAMESPACE__ . '\render_placenames'); });
 
-?>
