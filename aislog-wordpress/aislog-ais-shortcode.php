@@ -1,5 +1,4 @@
 <?php
-
 namespace PDJR\AisLogAisShortcode;
 use ZipArchive;
 
@@ -103,6 +102,7 @@ class SimpleAisDecoder {
         DebugEcho(">>> ignoring non AIS log message ({$line})");
       }
     }
+    return($retval);
   }
 
   public static function decode(string $nmea, $overrides = []): ?array {
@@ -285,7 +285,7 @@ function render_line_popup($log_chunk, $logdate, $scope) {
       break;
     case 'year':
       $rows = array(
-        "December"=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir()['path'], (substr(0,4,$logdate) . "12"))
+        "December"=>sprintf("<a href='%s/%s.zip'>Open</a>", wp_get_upload_dir()['path'], (substr($logdate, 0, 4) . "12"))
       );
       break;
     default:
@@ -302,6 +302,7 @@ function render_line_popup($log_chunk, $logdate, $scope) {
     } 
     $retval .= "</div>";
   }
+  return($retval);
 }
 
 
@@ -323,32 +324,35 @@ function render_leaflet_markers($log, $logdate, $scope, $isfirst, $islast) {
   $retval = "";
   $moored_log = array_values(array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); }));
 
-  switch ($scope) {
-    case 'day': // We are only interested in the start and stop positions
-      break;
-    case 'month': case 'year': // Get start position for every log and end position for the last log only
-      if ($islast) {
-        if (count($moored_log) > 2) $moored_log = array($moored_log[0], $moored_log[count($moored_log) - 1]);
-      } else {
-        $moored_log = array($moored_log[0]);
-      }
-      break;
-    default:
-      break;
-  }
-  for ($i = 0; $i < count($moored_log); $i++) {
-    $log_item=$moored_log[$i];
-    if ($i == 0) {
-      $marker_props="background='#000000' zindexoffset=3";
-    } else if ($i == count($moored_log)-1) {
-      if ($islast) $marker_props = "background='#ffffff' zindexoffset=3";
-    } else if (($scope == "day") || (($scope == "year") && !isfirst && !islast)) {
-      $marker_props = "background='#7f7f7f'";
+  if (count($moored_log) > 0) {
+    switch ($scope) {
+      case 'day': // We are interested in everything
+        break;
+      case 'month': case 'year': // Get start position for every log and end position for the last log only
+        if ($islast) {
+          if (count($moored_log) > 2) $moored_log = array($moored_log[0], $moored_log[count($moored_log) - 1]);
+        } else {
+          $moored_log = array($moored_log[0]);
+        }
+        break;
+      default:
+        break;
     }
-    $marker_props .= " svg iconsize='12,18' iconanchor='6,18'";
-    $marker_popup = render_marker_popup($log_item);
-    $marker = "[leaflet-marker {$marker_props} lat={$log_item['ais']['lat']['value']} lng={$log_item['ais']['lon']['value']}]{$marker_popup}[/leaflet-marker]\n";
-    $retval .= $marker;
+    for ($i = 0; $i < count($moored_log); $i++) {
+      $log_item=$moored_log[$i];
+      $marker_props = "";
+      if ($i == 0) {
+        $marker_props="background='#000000' zindexoffset=3";
+      } else if ($i == count($moored_log)-1) {
+        if ($islast) $marker_props = "background='#ffffff' zindexoffset=3";
+      } else if (($scope == "day") || (($scope == "year") && !$isfirst && !$islast)) {
+        $marker_props = "background='#7f7f7f'";
+      }
+      $marker_props .= " svg iconsize='12,18' iconanchor='6,18'";
+      $marker_popup = render_marker_popup($log_item);
+      $marker = "[leaflet-marker {$marker_props} lat={$log_item['ais']['lat']['value']} lng={$log_item['ais']['lon']['value']}]{$marker_popup}[/leaflet-marker]\n";
+      $retval .= $marker;
+    }
   }
   return($retval);
 }
@@ -372,42 +376,38 @@ function shortcode($atts, $content = null) {
   $distance_travelled = 0;
   $engine_runtime = 0;
 
-   /* If the 'cookies' attribute is true and the 'aislogyear' and
-   * 'aislogmonth' cookies are defined, then create $atts['url'] from
-   * the cookie values.
-   */
-  if (($atts['cookies']??0 == 1) && (isset($_COOKIE['aislogyear'])) && (isset($_COOKIE['aislogmonth']))) {
-    $atts['url'] = sprintf("zip://%4s%2s.zip", $_COOKIE('aislogyear'), $_COOKIE('aislogmonth'));
+  if ((($atts['cookies']??0) == 1) && (isset($_COOKIE['aislogyear'])) && (isset($_COOKIE['aislogmonth']))) {
+    $atts['url'] = sprintf("zip://%s%s.zip", $_COOKIE['aislogyear'], ($_COOKIE['aislogmonth'] == "00")?"":$_COOKIE['aislogmonth']);
   }
 
-  if ($atts['url']) {
+  if (!empty($atts['url'])) {
     if (str_starts_with($atts['url'], 'zip://')) {
-      $zippath = str_replace('zip://', '', array_shift(explode('#', $atts['url'])));
+      $zippath = str_replace('zip://', '', explode('#', $atts['url'])[0]);
       if (! str_starts_with($zippath, wp_get_upload_dir()['path'])) $zippath = sprintf("%s/%s", wp_get_upload_dir()['path'], $zippath);
       if (file_exists($zippath)) {
         $zip = new ZipArchive();
-        if ($zip->open($zippath)) {
+        if ($zip->open($zippath) === true) {
           $filenames = array(); for ($i = 0; $i < $zip->numFiles; $i++) if (str_ends_with($zip->getNameIndex($i), '.ais')) $filenames[] = $zip->getNameIndex($i);
           $retval .= "[leaflet-map fitbounds]\n";
           for ($i = 0; $i < count($filenames); $i++) {
             $aispath = "zip://{$zippath}#{$filenames[$i]}";
             $log = SimpleAisDecoder::decode_file($aispath, $ais_decoder_overrides);
             if ($log) {
-              $retval .= render_leaflet_line($log, array_shift(explode('.', $filenames[$i])), url_scope($atts['url']));
-              $retval .= render_leaflet_markers($log, array_shift(explode('.', $filenames[$i])), url_scope($atts['url']), ($i == 0), ($i == (count($filenames)-1)));
+              $retval .= render_leaflet_line($log, explode('.', $filenames[$i])[0], url_scope($atts['url']));
+              $retval .= render_leaflet_markers($log, explode('.', $filenames[$i])[0], url_scope($atts['url']), ($i == 0), ($i == (count($filenames)-1)));
               $distance_travelled += distance_travelled($log);
               $engine_runtime += engine_runtime($log);
             }
           }
           $zip->close();
         }
-      } else $retval = "missing zip file";
+      } else $retval = "missing zip file '{$zippath}'";
     } else $retval = "malformed url";
   } else $retval = "Malformed shortcode";
   $retval .= render_log_abstract($distance_travelled, $engine_runtime);
   return(do_shortcode($retval));
 }
 
-add_shortcode('ais', 'PDJR\AisLogAisShortcode\shortcode');
+add_shortcode('ais', __NAMESPACE__ . '\shortcode');
 
 ?>

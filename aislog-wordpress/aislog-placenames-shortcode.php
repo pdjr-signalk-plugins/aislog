@@ -160,7 +160,7 @@ function nominatum_query($lat, $lon) {
   global $nominatum_url, $nominatum_address_properties;
   $retval = null;
   $url = "{$nominatum_url}format=json&lat={$lat}&lon={$lon}";
-  $context = stream_context_create([ 'http' => [ 'user_agent' => basename(__FILE__, '.php') ] ]);
+  $context = stream_context_create([ "http" => [ "method" => "GET", "header" => "User-Agent: aislog (aislog-user@pdjr.eu)\r\n" ] ]);
 
   $json_text = file_get_contents($url, false, $context);
   if ($json_text != null) {
@@ -233,13 +233,13 @@ function shortcode($atts, $content = null) {
    * 'aislogmonth' cookies are defined, then create $atts['url'] from
    * the cookie values.
    */
-  if (($atts['cookies']??0 == 1) && (isset($_COOKIE['aislogyear'])) && (isset($_COOKIE['aislogmonth']))) {
-    $atts['url'] = sprintf("zip://%4s%2s.zip", $_COOKIE('aislogyear'), $_COOKIE('aislogmonth'));
+  if ((($atts['cookies']??0) == 1) && (isset($_COOKIE['aislogyear'])) && (isset($_COOKIE['aislogmonth']))) {
+    $atts['url'] = sprintf("zip://%s%s.zip", $_COOKIE['aislogyear'], ($_COOKIE['aislogmonth'] == '00')?'':$_COOKIE['aislogmonth']);
   }
 
-  if ($atts['url']) {
+  if (!empty($atts['url'])) {
     if (str_starts_with($atts['url'], 'zip://')) {
-      $atts['url'] = array_shift(explode('#', $atts['url']));
+      $atts['url'] = explode('#', $atts['url'])[0];
       $zippath = str_replace('zip://', '', $atts['url']);
       if (! str_starts_with($zippath, wp_get_upload_dir()['path'])) $zippath = sprintf("%s/%s", wp_get_upload_dir()['path'], $zippath);
       if (file_exists($zippath)) {
@@ -248,8 +248,8 @@ function shortcode($atts, $content = null) {
         $last_ais_file = "";
         $start_name_file = "";
         $end_name_file = "";
-        if ($zip->open($zippath)) {
-          if (scope($zippath) == ' day') {
+        if ($zip->open($zippath) === true) {
+          if (scope($zippath) == 'day') {
             $startstop[0] = $zip->getFromName('start.txt');
             $startstop[1] = $zip->getFromName('stop.txt');
           }
@@ -269,8 +269,8 @@ function shortcode($atts, $content = null) {
               $log = SimpleAisDecoder::decode_file("zip://{$zippath}#{$last_ais_file}");
               $startstop[1] = get_stop_place($log);
             }
-            if ($startstop[0] && (scope($zippath == 'day'))) $zip->addFromString('start.txt', $startstop[0]);
-            if ($startstop[1] && (scope($zippath == 'day'))) $zip->addFromString('stop.txt', $startstop[1]);
+            if ($startstop[0] && (scope($zippath) == 'day')) $zip->addFromString('start.txt', $startstop[0]);
+            if ($startstop[1] && (scope($zippath) == 'day')) $zip->addFromString('stop.txt', $startstop[1]);
           } 
           $zip->close();
         }
@@ -278,10 +278,10 @@ function shortcode($atts, $content = null) {
         if ($startstop[1]) $retval .= " to {$startstop[1]}";
       } else $retval = "missing zip file";
     } else $retval = "malformed url";
-  } else $retval = "malformed shortcode";
+  } else $retval = "Malformed shortcode";
   return($retval);
 }
 
-add_shortcode('placenames', 'PDJR\AisLogPlacenamesShortcode\shortcode');
+add_shortcode('placenames', __NAMESPACE__ . '\shortcode');
 
 ?>

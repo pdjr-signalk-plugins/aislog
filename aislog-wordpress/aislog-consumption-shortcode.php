@@ -13,7 +13,7 @@ function render_consumption_attachment($url) {
     if ((array_key_exists('totals', $json)) && (array_key_exists('kwh', $json['totals']))) {
       $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
       $retval .= sprintf("<div style='flex: 0.5;'>%s</div>\n", "Power consumption");
-	    $retval .= sprintf("<div style='flex: 0.5;'>%0.2f kWh</div>\n", $json['totals']['kwh']);
+      $retval .= sprintf("<div style='flex: 0.5;'>%0.2f kWh</div>\n", $json['totals']['kwh']);
       $retval .= "</div>\n";
     }
   }
@@ -24,16 +24,16 @@ function shortcode($atts, $content = null) {
   $retval = "";
 
   if (($atts['cookies']??0 == 1) && (isset($_COOKIE['aislogyear'])) && (isset($_COOKIE['aislogmonth']))) {
-    $atts['url'] = sprintf("zip://%4s%2s.zip", $_COOKIE('aislogyear'), $_COOKIE('aislogmonth'));
+    $atts['url'] = sprintf("zip://%4s%2s.zip", $_COOKIE['aislogyear'], ($_COOKIE['aislogmonth'] == '00')?'':$_COOKIE('aislogmonth'));
   }
 
-  if ($atts['url']) {
+  if (!empty($atts['url'])) {
     if (str_starts_with($atts['url'], 'zip://')) {
-      $zippath = str_replace('zip://', '', array_shift(explode('#', $atts['url'])));
+      $zippath = str_replace('zip://', '', explode('#', $atts['url'])[0]);
       if (! str_starts_with($zippath, wp_get_upload_dir()['path'])) $zippath = sprintf("%s/%s", wp_get_upload_dir()['path'], $zippath);
       if (file_exists($zippath)) {
         $zip = new ZipArchive();
-        if ($zip->open($zippath)) {
+        if ($zip->open($zippath) === true) {
           $filenames = array(); for ($i = 0; $i < $zip->numFiles; $i++) if (str_ends_with($zip->getNameIndex($i), '.consumption')) $filenames[] = $zip->getNameIndex($i);
           for ($i = 0; $i < count($filenames); $i++) {
             $retval .= "<div id='aislog-consumption' style='display: flex; flex-direction: column; width: 100%; background: #e0e0e0; margin-top: 20px;'>\n";
@@ -43,10 +43,10 @@ function shortcode($atts, $content = null) {
         }
       } else $retval = "missing zip file";
     } else $retval = "malformed url";
-  } else $retval = "Malformed shortcode";
+  } else $retval = "malformed shortcode";
   return($retval);
 }
 
-add_shortcode('consumption', 'PDJR\AisLogConsumptionShortcode\shortcode');
+add_shortcode('consumption', __NAMESPACE__ . '\shortcode');
 
 ?>
