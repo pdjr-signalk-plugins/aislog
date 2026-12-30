@@ -1,55 +1,36 @@
 <?php
-namespace PDJR\AisLogBatteriesShortcode;
-use ZipArchive;
-
-/**********************************************************************
- * aislog-batteries-shortcode.php (c) 2026 Paul Reeve
- * WordPress plugin implements [batteries url='...'] shortcode.
+/**
+ * Plugin Name:       AIS Log Batteries Shortcode
+ * Plugin URI:        https://github.com/pdjr-miscellaneous/aislog
+ * Description:       Implements the [batteries url='...'] shortcode to display battery data from zipped .batteries JSON logs.
+ * Version:           1.0.0
+ * Requires at least: 6.0
+ * Requires PHP:      8.0
+ * Author:            Paul Reeve
+ * License:           GPL-2.0-or-later
+ * License URI:       https://gnu.org
+ * Text Domain:       aislog-batteries-shortcode
  */
 
-function render_batteries_attachment($url) {
+namespace PDJR\AisLogBatteriesShortcode;
+use function PDJR\AisLog\render_zip_shortcode;
+
+defined('ABSPATH') || exit;
+
+function render_batteries_data(array $json): string {
   $retval="";
-  if ($json = json_decode(file_get_contents($url), true)) {
-    foreach ($json as $batteryId => $battery) {
-      if ((array_key_exists('capacity', $battery)) && (array_key_exists('stateOfCharge', $battery['capacity']))) {
-        $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
-        $retval .= sprintf("<div style='flex: 0.5;'>Battery %d</div>\n", $batteryId);
-        $retval .= sprintf("<div style='flex: 0.5;'>%d %%</div>\n", ($battery['capacity']['stateOfCharge']['value'] * 100));
-        $retval .= "</div>\n";
-      }
+ 
+  foreach ($json as $batteryId => $battery) {
+    if (is_array($battery) && isset($battery['capacity']['stateOfCharge']) && is_numeric($battery['capacity']['stateOfCharge'])) {
+      $stateOfCharge = $battery['capacity']['stateOfCharge'];
+      
+      $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
+      $retval .= sprintf("<div style='flex: 0.5;'>Battery %d</div>\n", $batteryId);
+      $retval .= sprintf("<div style='flex: 0.5;'>%d %%</div>\n", $stateOfCharge * 100);
+      $retval .= "</div>\n";
     }
   }
   return($retval);
 }
 
-function shortcode($atts, $content = null) {
-  $retval = "";
-
-  if ((($atts['cookies']??0) == 1) && (isset($_COOKIE['aislogyear'])) && (isset($_COOKIE['aislogmonth']))) {
-    $atts['url'] = sprintf("zip://%4s%2s.zip", $_COOKIE['aislogyear'], ($_COOKIE['aislogmonth'] == '00')?'':$_COOKIE['aislogmonth']);
-  }
-
-  if (!empty($atts['url'])) {
-    if (str_starts_with($atts['url'], 'zip://')) {
-      $zippath = str_replace('zip://', '', explode('#', $atts['url'])[0]);
-      if (! str_starts_with($zippath, wp_get_upload_dir()['path'])) $zippath = sprintf("%s/%s", wp_get_upload_dir()['path'], $zippath);
-      if (file_exists($zippath)) {
-        $zip = new ZipArchive();
-        if ($zip->open($zippath) === true) {
-          $filenames = array(); for ($i = 0; $i < $zip->numFiles; $i++) if (str_ends_with($zip->getNameIndex($i), '.batteries')) $filenames[] = $zip->getNameIndex($i);
-          for ($i = 0; $i < count($filenames); $i++) {
-            $retval .= "<div id='aislog-batteries' style='display: flex; flex-direction: column; width: 100%; background: #e0e0e0; margin-top: 20px;'>\n";
-            $retval .= render_batteries_attachment("zip://{$zippath}#{$filenames[$i]}");
-            $retval .= "</div>\n";
-          }
-	  $zip->close();
-	}
-      } else $retval = "missing zip file";
-    } else $retval = "malformed url";
-  } else $retval = "malformed shortcode";
-  return($retval);
-}
-
-add_shortcode('batteries', __NAMESPACE__ . '\shortcode');
-
-?>
+add_shortcode('batteries', function($atts) { render_zip_shortcode($atts, 'batteries', __NAMESPACE__ . '\render_batteries_data'); });
