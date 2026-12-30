@@ -12,7 +12,7 @@ defined('ABSPATH') || exit;
  * @param callable $renderer       Callback receiving decoded JSON array and returning HTML.
  * @return string
  */
-function render_zip_shortcode(array $atts, string $shortcode_name, string $extension, string $css_class, callable $renderer): string {
+function render_zip_shortcode(array $atts, string $shortcode_name, callable $renderer): string {
     $atts = shortcode_atts(['url' => '', 'cookies' => 0], $atts, $shortcode_name);
 
     if ((int) $atts['cookies'] === 1) {
