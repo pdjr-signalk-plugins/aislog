@@ -130,6 +130,13 @@ class SimpleAisDecoder {
   }
 }
 
+function scope($url) {
+  if (preg_match('/\d\d\d\d\d\d\d\d\.zip/', $url)) return('day');
+  if (preg_match('/\d\d\d\d\d\d\.zip/', $url)) return('month');
+  if (preg_match('/\d\d\d\d\.zip/', $url)) return('year');
+  return(false);
+}
+
 /**
  * Shared handler for shortcodes that extract and render AIS files from a zip archive.
  *
@@ -181,7 +188,7 @@ function render_zipped_ais_helper(array $atts, string $name, callable $renderer)
     }
   }
 
-  $retval = $renderer($json_array);
+  $retval = $renderer($json_array, scope($atts['url']), $zip);
 
   $zip->close();
   return $retval;
