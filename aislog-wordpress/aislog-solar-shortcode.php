@@ -26,19 +26,23 @@ function render_solar_attachment($url) {
   $retval = "";
 
   if (($contents = file_get_contents($url)) !== false) {
-    if ($json = json_decode($contents($url), true)) {
+    $json = json_decode($contents, true);
+    if (is_array($json)) {
+      $yieldYesterday = 0;
       $totalYield = 0;
+      $solarCount = 0;
       foreach ($json as $solarId => $solar) {
-        if (array_key_exists('yieldYesterday', $solar)) {
+        if (isset($solar['yieldYesterday']['value']) && is_numeric($solar['yieldYesterday']['value'])) {
+          $solarCount++;
           $yieldYesterday = ($solar['yieldYesterday']['value'] / 3600000);
           $totalYield += $yieldYesterday;
           $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
-          $retval .= "<div style='flex: 0.5;'>Solar controller {$solarId}</div>\n";
+          $retval .= sprintf("<div style='flex: 0.5;'>Solar controller %s</div>\n", esc_html($solarId));
           $retval .= sprintf("<div style='flex: 0.5;'>%0.2f&nbsp;kWh</div>\n", $yieldYesterday);
           $retval .= "</div>";
         }
       }
-      if ($totalYield != $yieldYesterday) {
+      if ($solarCount > 1) {
         $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
         $retval .= "<div style='flex: 0.5;'>Total</div>\n";
         $retval .= sprintf("<div style='flex: 0.5;'>%0.2f&nbsp;kWh</div>\n", $totalYield);

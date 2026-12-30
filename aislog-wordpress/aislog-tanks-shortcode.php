@@ -23,14 +23,15 @@ function render_tanks_attachment($url) {
   if (($contents = file_get_contents($url)) !== false) {
     if ($json = json_decode($contents, true)) {
       foreach ($json as $tanktype => $tankids) {
-	      if (!is_array($tankids)) continue;
-        foreach ($tankids as $tankid => $tank) {
-          if (array_key_exists('currentLevel', $tank)) {
-            $currentLevel = ($tank['currentLevel']['value'] * 100);
-            $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
-            $retval .= sprintf("<div style='flex: 0.5;'>Tank %s (%s)</div>\n", esc_html($tankid), esc_html($tanktype));
-            $retval .= sprintf("<div style='flex: 0.5;'>%d %%</div>\n", $currentLevel);
-            $retval .= "</div>\n";
+	      if (is_array($tankids)) {
+          foreach ($tankids as $tankid => $tank) {
+            if (is_set($tank['currentLevel']['value'])) {
+              $currentLevel = ($tank['currentLevel']['value'] * 100);
+              $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
+              $retval .= sprintf("<div style='flex: 0.5;'>Tank %s (%s)</div>\n", esc_html($tankid), esc_html($tanktype));
+              $retval .= sprintf("<div style='flex: 0.5;'>%d %%</div>\n", $currentLevel);
+              $retval .= "</div>\n";
+            }
           }
         }
       }
