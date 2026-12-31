@@ -16,6 +16,8 @@ namespace PDJR\AisLogPlacenamesShortcode;
 use function PDJR\AisLog\render_zipped_ais_helper;
 use ZipArchive;
 
+defined('ABSPATH') || exit;
+
 // Address of the OpenStreetMap reverse lookup service.
 $nominatum_url = 'https://nominatim.openstreetmap.org/reverse?';
 // Address properties in the order in which they should be returned.

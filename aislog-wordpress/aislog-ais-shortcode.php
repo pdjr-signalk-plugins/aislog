@@ -1,183 +1,22 @@
 <?php
-namespace PDJR\AisLogAisShortcode;
-use ZipArchive;
-
-/**********************************************************************
- * aislog-ais-shortcode.php (c) 2026 Paul Reeve
- * WordPress plugin implements [ais url='...'] shortcode.
- * 
- * Renders AIS log data as a collection of Leaflet shortcodes showing
- * vessel position and movement. The following CSS tweaks were
- * needed in the wordpress theme css.
- *
- * .leaflet-container *,
- * .leaflet-container *::before,
- * .leaflet-container *::after {
- *   box-sizing: content-box !important;
- * }
- * 
- * .leaflet-container img:not(.leaflet-marker-icon):not(.leaflet-marker-shadow),
- * .leaflet-container svg,
- * .leaflet-container .leaflet-tile {
- *   max-width: none !important;
- *   max-height: none !important;
- *   padding: 0 !important;
- *   margin: 0 !important;
- * }
- * 
- * .leaflet-container .leaflet-marker-icon,
- * .leaflet-container .leaflet-marker-shadow {
- *   max-width: none !important;
- *   max-height: none !important;
- *   padding: 0 !important;
- * }
+/**
+ * Plugin Name:       AIS Log AIS Shortcode
+ * Plugin URI:        https://github.com/pdjr-miscellaneous/aislog
+ * Description:       Implements the [ais url='...'] shortcode to display maps represented by zipped .ais AIS logs.
+ * Version:           1.0.0
+ * Requires at least: 6.0
+ * Requires PHP:      8.0
+ * Author:            Paul Reeve
+ * License:           GPL-2.0-or-later
+ * License URI:       https://gnu.org
+ * Text Domain:       aislog-ais-shortcode
  */
 
-// AIS position report properties that should not be displayed.
-$ais_decoder_overrides = array('timestamp' => null,'type' => null, 'repeat' => null, 'mmsi' => null, 'accuracy' => null);
+namespace PDJR\AisLogAisShortcode;
+use function PDJR\AisLog\render_zipped_ais_helper;
+use ZipArchive;
 
-class SimpleAisDecoder {
-
-  /********************************************************************
-   * Decodes the specified AIS log $file containing lines of the form
-   *
-   *   "timestamp !AIVDM-message"
-   *
-   * into an array of the form:
-   *
-   *   [
-   *     'timestamp' => timestamp,
-   *     'ais' => [
-   *       string => [
-   *         'value' => number,
-   *         'units' => string
-   *       ]
-   *     ]
-   *   ]
-   *
-   * where array is an associative array containing the fields of the
-   * !AIVDM-message filtered by values passed in $overides.
-   *
-   * $overrides is an associative array.
-   *
-   * @param file - name of the AIS log file to be decoded.
-   * @param overrides - an array of the form [ 'key' => 'value', ... ].
-   * @return - [ 'timestamp' => timestamp, 'ais' => array, ... ]
-    */
-  public static function decode_file(string $file, $overrides = []) {
-    $retval = array();
-    if (($fn = fopen($file, "r")) !== false) {
-      while (($line = fgets($fn)) !== false) {
-        $timestamp = trim(strstr($line, ' ', true));
-        $msg = trim(strstr($line, ' '));
-        if (str_starts_with($msg, '!AIVDM,')) {
-          if ($decoded_msg = SimpleAisDecoder::decode($msg, $overrides)) {
-            $retval[] = array('timestamp' => $timestamp, 'ais' => $decoded_msg);
-          } else {
-            DebugEcho(">>> error decoding {$msg}");
-          }
-        } else {
-          DebugEcho(">>> ignoring non AIS log message ({$line})");
-        }
-      }
-      fclose($fn);
-    } else {
-      DebugEcho(">>> error opening {$file}");
-    }
-    return($retval);
-  }
-
-  public static function decode_array($array, $overrides = []) {
-    $retval = array();
-    foreach ($array as $line) {
-      $timestamp = trim(strstr($line, ' ', true));
-      $msg = trim(strstr($line, ' '));
-      if (str_starts_with($msg, '!AIVDM,')) {
-        if ($decoded_msg = SimpleAisDecoder::decode($msg, $overrides)) {
-          $retval[] = array('timestamp' => $timestamp, 'ais' => $decoded_msg);
-        } else {
-          DebugEcho(">>> error decoding {$msg}");
-        }
-      } else {
-        DebugEcho(">>> ignoring non AIS log message ({$line})");
-      }
-    }
-    return($retval);
-  }
-
-  public static function decode(string $nmea, $overrides = []): ?array {
-    $retval = false;
-    // Strip checksum and split fields
-    $clean = explode('*', trim($nmea))[0];
-    $parts = explode(',', $clean);
-
-    if (count($parts) < 7 || !in_array($parts[0], ['!AIVDM', '!AIVDO'], true)) {
-      return null;
-    }
-
-    // Multi-part messages (e.g., Type 5) require buffering payloads before decoding
-    if ((int)$parts[1] > 1) {
-      return ['error' => 'Multi-part message requires payload concatenation'];
-    }
-
-    $payload = $parts[5];
-    $fillBits = (int)$parts[6];
-    $bitString = self::payloadToBits($payload, $fillBits);
-
-    $messageType = bindec(substr($bitString, 0, 6));
-
-    // Decode Class A Position Reports (Types 1, 2, 3)
-    if (in_array($messageType, [1, 2, 3], true)) {
-      $retval = array();
-      $retval['accuracy'] = array('value' => bindec(substr($bitString, 60, 1)), 'units' => '');
-      $retval['cog'] = array('value' => bindec(substr($bitString, 116, 12)) / 10.0, 'units' => 'deg'); // Degrees
-      $retval['heading'] = array('value' => bindec(substr($bitString, 128, 9)), 'units' => 'deg');
-      $retval['lat'] = array('value' => round(self::signedInt(substr($bitString, 89, 27)) / 600000.0, 4), 'units' => 'deg');
-      $retval['lon'] = array('value' => round(self::signedInt(substr($bitString, 61, 28)) / 600000.0, 4), 'units' => 'deg');
-      $retval['mmsi'] = array('value' => bindec(substr($bitString, 8, 30)), 'units' => '');
-      $retval['repeat'] = array('value' => bindec(substr($bitString, 6, 2)), 'units' => '');
-      $retval['rot'] = array('value' => round(pow((self::signedInt(substr($bitString, 42, 8)) / 4.733), 2) * ((self::signedInt(substr($bitString,42,8)) < 0)?-1:1), 2), 'units' => 'deg/min');
-      $retval['smi'] = array('value' => bindec(substr($bitString, 143, 2)), 'units' => '');
-      $retval['sog'] = array('value' => (bindec(substr($bitString, 50, 10)) / 10.0) * 1.852, 'units' => 'kph'); // KPH
-      $retval['status'] = array('value' => bindec(substr($bitString, 38, 4)), 'units' => '');
-      $retval['timestamp'] = array('value' => bindec(substr($bitString, 137, 6)), 'units' => '');
-      $retval['type'] = array('value' => $messageType, 'units' => '');
-
-      foreach ($overrides as $key => $value) {
-        if ($value == null) {
-          unset($retval[$key]);
-        } else {
-          $retval[$key] = array('value' => $value, 'units' => '');
-        }
-      }
-    }
-    return($retval);
-  }
-
-  private static function payloadToBits(string $payload, int $fillBits): string {
-    $bits = '';
-    $len = strlen($payload);
-
-    for ($i = 0; $i < $len; $i++) {
-      $val = ord($payload[$i]) - 48;
-      if ($val > 40) {
-        $val -= 8;
-      }
-      $bits .= str_pad(decbin($val), 6, '0', STR_PAD_LEFT);
-    }
-
-    return $fillBits > 0 ? substr($bits, 0, -$fillBits) : $bits;
-  }
-
-  private static function signedInt(string $bits): int {
-    $len = strlen($bits);
-    $val = bindec($bits);
-    if ($bits[0] === '1') {
-      $val -= (1 << $len);
-    }
-    return $val;
-  }
-}
+defined('ABSPATH') || exit;
 
 function haversineGreatCircleDistance(float $latFrom, float $lonFrom, float $latTo, float $lonTo, float $earthRadius = 6371.0): float {
     // Convert degrees to radians
@@ -252,21 +91,6 @@ function render_log_item_popup($log_item) {
   return($retval);
 }
 
-function render_marker_popup($log_item) {
-  $rows = array(
-    "Location"=>$log_item['ais']['lat']['value'] . ", " . $log_item['ais']['lon']['value'],
-    "Arrival time"=>(new \DateTimeImmutable($log_item['timestamp']))->format('H:i:s')
-  );
-  $retval = "<div style='display: flex; flex-direction: column; width: 200px; background: #e0e0e0;'>";
-    foreach ($rows as $key => $value) {
-      $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>";
-      $retval .= "<div style='flex: 0.5;'>{$key}</div>";
-      $retval .= "<div style='flex: 0.5;'>{$value}</div>";
-      $retval .= "</div>";
-    } 
-  $retval .= "</div>";
-  return($retval);
-}
 
 function render_line_popup($log_chunk, $logdate, $scope) {
   $retval = "";
@@ -305,109 +129,150 @@ function render_line_popup($log_chunk, $logdate, $scope) {
   return($retval);
 }
 
-
-function render_leaflet_line($log, $logdate, $scope) {
-  $retval = "";
-
-  if (count($log) > 1) {
-    $log_chunks = array_chunk($log, ($scope == 'day')?5:1);
-    for ($i = 0; $i < (count($log_chunks)-1); $i++) $log_chunks[$i][] = $log_chunks[$i+1][0]; 
-    foreach ($log_chunks as $log_chunk) {
-      $popup = render_line_popup($log_chunk, $logdate, $scope);
-      $retval .= "[leaflet-line latlngs='" . join(";", array_map(fn($value): string => $value['ais']['lat']['value'] . "," . $value['ais']['lon']['value'], $log_chunk)) . "' smoothfactor=0]{$popup}[/leaflet-line]\n";
-    }
-  }
-  return($retval);
-}
-
-function render_leaflet_markers($log, $logdate, $scope, $isfirst, $islast) {
-  $retval = "";
-  $moored_log = array_values(array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); }));
-
-  if (count($moored_log) > 0) {
-    switch ($scope) {
-      case 'day': // We are interested in everything
-        break;
-      case 'month': case 'year': // Get start position for every log and end position for the last log only
-        if ($islast) {
-          if (count($moored_log) > 2) $moored_log = array($moored_log[0], $moored_log[count($moored_log) - 1]);
-        } else {
-          $moored_log = array($moored_log[0]);
+function position_count(array $log, $state = false): int {
+  $retval = 0;
+  foreach ($log as $day) {
+    if (is_array($day)) {
+      foreach ($day as $position) {
+        if (is_array($position) && isset($position['ais']['status']['value']) && is_numeric($position['ais']['status']['value'])) {
+          if ($state === false) {
+            $retval += ($state === false)?1:(($position['ais']['status']['value'] == $state)?1:0);
         }
-        break;
-      default:
-        break;
-    }
-    for ($i = 0; $i < count($moored_log); $i++) {
-      $log_item=$moored_log[$i];
-      $marker_props = "";
-      if ($i == 0) {
-        $marker_props="background='#000000' zindexoffset=3";
-      } else if ($i == count($moored_log)-1) {
-        if ($islast) $marker_props = "background='#ffffff' zindexoffset=3";
-      } else if (($scope == "day") || (($scope == "year") && !$isfirst && !$islast)) {
-        $marker_props = "background='#7f7f7f'";
       }
-      $marker_props .= " svg iconsize='12,18' iconanchor='6,18'";
-      $marker_popup = render_marker_popup($log_item);
-      $marker = "[leaflet-marker {$marker_props} lat={$log_item['ais']['lat']['value']} lng={$log_item['ais']['lon']['value']}]{$marker_popup}[/leaflet-marker]\n";
-      $retval .= $marker;
+    }
+  }
+  return $retval;
+}
+
+/** render_leaflet_line ***********************************************
+ * array $log     array of JSON encoded AIS position data
+ * string $scope  what $log represents, 'day', 'month' or 'year'
+ */
+function render_leaflet_line(array $log, int $scope): string {
+  $retval = "";
+  if (position_count($log, 0) < 2) {
+    foreach ($log as $day) {
+      $chunks = array_chunk($day, ($scope == 'day')?5:1);
+      for ($i = 0; $i < (count($chunks)-1); $i++) $chunks[$i][] = $chunks[$i+1][0]; 
+      foreach ($chunks as $chunk) {
+        $popup = render_line_popup($chunk, $scope);
+        $retval .= sprintf(
+          "[leaflet-line latlngs='%s' smoothfactor=0]%s[/leaflet-line]\n",
+          join(";", array_map(fn($value): string => $value['ais']['lat']['value'] . "," . $value['ais']['lon']['value'], $chunk)),
+          $popup
+        );
+      }
     }
   }
   return($retval);
 }
 
-function url_scope($url) {
-  if (preg_match('/\d\d\d\d\d\d\d\d\.zip/', $url)) return('day');
-  if (preg_match('/\d\d\d\d\d\d\.zip/', $url)) return('month');
-  if (preg_match('/\d\d\d\d\.zip/', $url)) return('year');
-  return(false);
+/** render_marker_popup ***********************************************
+ * array $position    JSON encoded AIS position data for the marker
+ */
+function render_marker_popup(array $position): string {
+  $rows = array(
+    "Location"=>sprintf("%f,%f", $position['ais']['lat']['value'], $position['ais']['lon']['value']),
+    "Arrival time"=>(new \DateTimeImmutable($position['timestamp']))->format('H:i:s')
+  );
+  $retval = "<div style='display: flex; flex-direction: column; width: 200px; background: #e0e0e0;'>";
+    foreach ($rows as $key => $value) {
+      $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>";
+      $retval .= "<div style='flex: 0.5;'>{$key}</div>";
+      $retval .= "<div style='flex: 0.5;'>{$value}</div>";
+      $retval .= "</div>";
+    } 
+  $retval .= "</div>";
+  return($retval);
 }
 
-/**********************************************************************
- * $atts['url'] - path to zip archive containing one or more ais files.
- * $atts['markers'] - which markers to render.
- * 
- *     $retval .= "[leaflet-map lat={$log[0]['ais']['lat']['value']} lng={$log[0]['ais']['lon']['value']} zoom=13]\n";
+/** render_leaflet_marker *********************************************
+ * array $position    JSON encoded AIS position data for the marker
+ * int $type          1 = start, 2 = intermediate, 3 = stop
  */
-function shortcode($atts, $content = null) {
-  global $ais_decoder_overrides;
-  $retval = "";
-  $distance_travelled = 0;
-  $engine_runtime = 0;
+function render_leaflet_marker(array $position, int $type): string {
+  $colors = array(''. '#ffffff', '#7f7f7f', '#000000');
 
-  if ((($atts['cookies']??0) == 1) && (isset($_COOKIE['aislogyear'])) && (isset($_COOKIE['aislogmonth']))) {
-    $atts['url'] = sprintf("zip://%s%s.zip", $_COOKIE['aislogyear'], ($_COOKIE['aislogmonth'] == "00")?"":$_COOKIE['aislogmonth']);
+  if (($type < 1) || ($type > 3)) return;
+
+  return sprintf(
+    "[leaflet-marker svg iconsize='12,18' iconanchor='6,18' background='%s' zindexoffset=3 lat=%f lng=%f}]%s[/leaflet-marker]\n",
+    $color[$type],
+    $position['ais']['lat']['value'],
+    $position['ais']['lon']['value'],
+    render_marker_popup($position)
+  );
+}
+
+/** render_leaflet_markers ********************************************
+ * array $log     array of JSON encoded AIS position data
+ * string $scope  what $log represents, 'day', 'month' or 'year'
+ */
+function render_leaflet_markers(array $log, string $scope): string {
+  $retval = "";
+
+  if (count($log) == 0) return "position log is empty";
+
+  // Create a copy of $log containing just moored data.
+  $moored = array();
+  foreach ($log as $day) {
+    if (is_array($day)) {
+      $moored[] = array_values(array_filter($day, function($log_item) { return($log_item['ais']['status']['value'] == 5); }));
+    }
   }
 
-  if (!empty($atts['url'])) {
-    if (str_starts_with($atts['url'], 'zip://')) {
-      $zippath = str_replace('zip://', '', explode('#', $atts['url'])[0]);
-      if (! str_starts_with($zippath, wp_get_upload_dir()['path'])) $zippath = sprintf("%s/%s", wp_get_upload_dir()['path'], $zippath);
-      if (file_exists($zippath)) {
-        $zip = new ZipArchive();
-        if ($zip->open($zippath) === true) {
-          $filenames = array(); for ($i = 0; $i < $zip->numFiles; $i++) if (str_ends_with($zip->getNameIndex($i), '.ais')) $filenames[] = $zip->getNameIndex($i);
-          $retval .= "[leaflet-map fitbounds]\n";
-          for ($i = 0; $i < count($filenames); $i++) {
-            $aispath = "zip://{$zippath}#{$filenames[$i]}";
-            $log = SimpleAisDecoder::decode_file($aispath, $ais_decoder_overrides);
-            if ($log) {
-              $retval .= render_leaflet_line($log, explode('.', $filenames[$i])[0], url_scope($atts['url']));
-              $retval .= render_leaflet_markers($log, explode('.', $filenames[$i])[0], url_scope($atts['url']), ($i == 0), ($i == (count($filenames)-1)));
-              $distance_travelled += distance_travelled($log);
-              $engine_runtime += engine_runtime($log);
-            }
-          }
-          $zip->close();
+  if (count($moored) == 0) return "log contains no moored positions";
+
+  switch ($scope) {
+    case 'day': // Preserve all moored positions
+      if ((count($moored) > 0) && is_array($moored[0])) {
+        for ($i = 0; $i < count($moored[0]); $i++) {
+          $position = $moored[$i];
+          $retval .= render_leaflet_marker($position['timestamp'], $position['ais']['lat']['value'], $position['ais']['lon']['value'], ($i == 0)?1:(($i == (count($moored[0])-1))?3:2));
         }
-      } else $retval = "missing zip file '{$zippath}'";
-    } else $retval = "malformed url";
-  } else $retval = "Malformed shortcode";
-  $retval .= render_log_abstract($distance_travelled, $engine_runtime);
+      }
+      break;
+    case 'month': // Iterate over around 30 days
+      for ($i = 0; $i < count($moored); $i++) {
+        $position = $moored[$i][0];
+        $retval .= render_leaflet_marker($position['timestamp'], $position['ais']['lat']['value'], $position['ais']['lon']['value'], ($i == 0)?1:2);
+      }
+      $position = $moored[-1][-1];
+      $retval .= render_leaflet_marker($position['timestamp'], $position['ais']['lat']['value'], $position['ais']['lon']['value'], 3);
+      break;
+    case 'year':
+      $processed_so_far = '00';
+      for ($i = 0; $i < count($moored); $i++) {
+        $position = $moored[$i][0];
+        if (substr($position['timestamp'], 6, 2) != $processed_so_far) {
+          $retval .= render_leaflet_marker($position['timestamp'], $position['ais']['lat']['value'], $position['ais']['lon']['value'], ($i == 0)?1:2);
+          $processed_so_far = substr($position['timestamp'], 6, 2);
+        }
+      }
+      $position = $moored[-1][-1];
+      $retval .= render_leaflet_marker($position['timestamp'], $position['ais']['lat']['value'], $position['ais']['lon']['value'], 3);
+      break;
+    default:
+      return "scope is invalid";
+      break;
+  }
+  return($retval);
+}
+
+
+/** render_ais ********************************************************
+ * array $json  
+ * string $scope
+ * $zip
+ */
+function render_ais(array $json, string $scope, $zip = null): string {
+  if (count($json) > 0) {
+    $retval = "[leaflet-map fitbounds]\n";
+    $retval .= render_leaflet_line($log, $scope);
+    $retval .= render_leaflet_markers($log, $scope);
+    $retval .= render_log_abstract(distance_travelled($log), engine_runtime($log));
+  }
   return(do_shortcode($retval));
 }
 
-add_shortcode('ais', __NAMESPACE__ . '\shortcode');
-
-?>
+add_shortcode('ais', function($atts) { return render_zipped_ais_helper($atts, 'ais', _NAMESPACE__ . '\render_ais'); });
