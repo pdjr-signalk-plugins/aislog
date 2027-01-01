@@ -17,11 +17,16 @@ use function PDJR\AisLog\render_zipped_ais_helper;
 
 defined('ABSPATH') || exit;
 
-function haversineGreatCircleDistance(float $latFrom, float $lonFrom, float $latTo, float $lonTo, float $earthRadius = 6371.0): float {
-  $latFrom = deg2rad($latFrom);
-  $lonFrom = deg2rad($lonFrom);
-  $latTo   = deg2rad($latTo);
-  $lonTo   = deg2rad($lonTo);
+/** haversineGreatCircleDistance **************************************
+ * array $position1   as [ latitude, longitude ] 
+ * array $position2   as [ latitude, longitude ]
+ * float $radius      defaults to Earth's radius in kilometres
+ */
+function haversineGreatCircleDistance(array $position1, array $position2, float $radius = 6371.0): float {
+  $latFrom = deg2rad($position1[0]);
+  $lonFrom = deg2rad($position1[1]);
+  $latTo   = deg2rad($position2[0]);
+  $lonTo   = deg2rad($position2[1]);
 
   $latDelta = $latTo - $latFrom;
   $lonDelta = $lonTo - $lonFrom;
@@ -31,31 +36,47 @@ function haversineGreatCircleDistance(float $latFrom, float $lonFrom, float $lat
     cos($latFrom) * cos($latTo) * pow(sin($lonDelta / 2), 2)
   ));
 
-  return $angle * $earthRadius;
+  return $angle * $radius;
 }
 
+/** engine_runtime ****************************************************
+ * array $log     JSON encoded AIS log as $log[day][position]
+ */
 function engine_runtime(array $log): int {
   $retval = 0;
   foreach ($log as $day) {
     if (is_array($day) && count($day) > 1) {
-      $start_timestamp = strtotime($day[0]['timestamp']);
-      $end_timestamp = strtotime($day[count($day) - 1]['timestamp']);
-      $retval += ($end_timestamp - $start_timestamp);
+      $start = $stop = 0;
+      for ($i = 0; $i < count($day); $i++) {
+        if (($day[$i]['ais']['status']['value'] == 5) || ($i == (count($day)-1))) {
+          if ($start == 0) {
+            $start = ($i < (count($day)-1))?strtotime($day[$i+1]['timestamp']):strtotime($day[$i]['timestamp']);
+          } else {
+            if ($stop == 0) {
+              $stop = strtotime($day[$i]['timestamp']);
+              $retval += ($stop - $start);
+              $start = ($i < (count($day)-1))?strtotime($day[$i+1]['timestamp']):strtotime($day[$i]['timestamp']);
+              $stop = 0;
+            }
+          }
+        }
+      }
     }
   }
   return intdiv($retval, 60);
 }
 
+/** distance_travelled ************************************************
+ * array $log     JSON encoded AIS log as $log[day][position]
+ */
 function distance_travelled(array $log): float {
   $retval = 0.0;
   foreach ($log as $day) {
     if (is_array($day) && count($day) > 1) {
       for ($i = 0; $i < (count($day) - 1); $i++) {
         $retval += haversineGreatCircleDistance(
-          $day[$i]['ais']['lat']['value'],
-          $day[$i]['ais']['lon']['value'],
-          $day[$i + 1]['ais']['lat']['value'],
-          $day[$i + 1]['ais']['lon']['value']
+          array($day[$i]['ais']['lat']['value'], $day[$i]['ais']['lon']['value']),
+          array($day[$i + 1]['ais']['lat']['value'], $day[$i + 1]['ais']['lon']['value'])
         );
       }
     }
@@ -63,6 +84,10 @@ function distance_travelled(array $log): float {
   return $retval;
 }
 
+/** render_log_abstract ***********************************************
+ * float $distance_travelled  in kilometres
+ * int $engine_runtime        in minutes
+ */
 function render_log_abstract(float $distance_travelled, int $engine_runtime): string {
   $engine_runtime_minutes = ($engine_runtime % 60);
   $engine_runtime_hours = intdiv($engine_runtime, 60);
@@ -79,26 +104,18 @@ function render_log_abstract(float $distance_travelled, int $engine_runtime): st
   return $retval;
 }
 
-function render_log_item_popup(array $log_item): string {
-  $retval = "<div style='display: flex; flex-direction: column; width: 200px; background: #e0e0e0;'>";
-  foreach ($log_item['ais'] as $key => $value) {
-    $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>";
-    $retval .= "<div style='flex: 0.5;'>{$key}</div>";
-    $retval .= "<div style='flex: 0.5;'>{$value['value']}&nbsp;{$value['units']}</div>";
-    $retval .= "</div>";
-  }
-  $retval .= "</div>";
-  return $retval;
-}
-
-function render_line_popup(array $log_chunk, string $scope): string {
+/** render_line_popup *************************************************
+ * array $log     JSON encoded AIS log as $log[day][position]
+ * string $scope  the time interval of $log 'day', 'month' or 'year'          
+ */
+function render_line_popup(array $log, string $scope): string {
   $retval = "";
   $rows = array();
 
   switch ($scope) {
     case 'day':
       $rows = array(
-        "Average speed" => sprintf("%0.2f kph", ($log_chunk[0]['ais']['sog']['value'] + $log_chunk[count($log_chunk) - 1]['ais']['sog']['value']) / 2)
+        "Average speed" => sprintf("%0.2f kph", ($log[0]['ais']['sog']['value'] + $log[count($log) - 1]['ais']['sog']['value']) / 2)
       );
       break;
     case 'month':
@@ -120,13 +137,17 @@ function render_line_popup(array $log_chunk, string $scope): string {
   return $retval;
 }
 
-function position_count(array $log, $state = false): int {
+/** position_count ****************************************************
+ * array $log     JSON encoded AIS log as $log[day][position]
+ * int $status    count positions with this status or all if 99
+ */
+function position_count(array $log, int $status = 99): int {
   $retval = 0;
   foreach ($log as $day) {
     if (is_array($day)) {
       foreach ($day as $position) {
         if (is_array($position) && isset($position['ais']['status']['value']) && is_numeric($position['ais']['status']['value'])) {
-          $retval += ($state === false) ? 1 : (($position['ais']['status']['value'] == $state) ? 1 : 0);
+          $retval += ($status === 99) ? 1 : (($position['ais']['status']['value'] == $status) ? 1 : 0);
         }
       }
     }
@@ -134,6 +155,10 @@ function position_count(array $log, $state = false): int {
   return $retval;
 }
 
+/** render_leaflet_line ***********************************************
+ * array $log     JSON encoded AIS log as $log[day][position]
+ * string $scope  the time interval of $log 'day', 'month' or 'year'
+ */
 function render_leaflet_line(array $log, string $scope): string {
   $retval = "";
   if (position_count($log, 0) > 1) {
@@ -155,6 +180,9 @@ function render_leaflet_line(array $log, string $scope): string {
   return $retval;
 }
 
+/** render_marker_popup ***********************************************
+ * array $position  JSON encoded AIS position
+ */
 function render_marker_popup(array $position): string {
   $rows = array(
     "Location" => sprintf("%f,%f", $position['ais']['lat']['value'], $position['ais']['lon']['value']),
@@ -171,6 +199,10 @@ function render_marker_popup(array $position): string {
   return $retval;
 }
 
+/** render_leaflet_marker *********************************************
+ * array $position  JSON encoded AIS position
+ * int $type        1 = start, 2 = intermediate or 3 = end
+ */
 function render_leaflet_marker(array $position, int $type): string {
   $colors = array('', '#ffffff', '#7f7f7f', '#000000');
 
@@ -187,6 +219,10 @@ function render_leaflet_marker(array $position, int $type): string {
   );
 }
 
+/** render_leaflet_markers ********************************************
+ * array $log     JSON encoded AIS log as $log[day][position]
+ * string $scope  the time interval of $log 'day', 'month' or 'year'
+ */
 function render_leaflet_markers(array $log, string $scope): string {
   $retval = "";
 
@@ -244,10 +280,13 @@ function render_leaflet_markers(array $log, string $scope): string {
   return $retval;
 }
 
+/** render_ais ********************************************************
+ * array $log     JSON encoded AIS log as $log[day][position]
+ * string $scope  the time interval of $log 'day', 'month' or 'year'
+ * $zip           the zipped object from which $log derives
+ */
 function render_ais(array $log, string $scope, $zip = null): string {
-  if (count($log) == 0) {
-    return "log is empty";
-  }
+  if (count($log) == 0) { return "log is empty"; }
 
   $retval = "[leaflet-map fitbounds]\n";
   $retval .= render_leaflet_line($log, $scope);
