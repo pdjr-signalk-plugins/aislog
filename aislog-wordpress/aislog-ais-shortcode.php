@@ -181,7 +181,7 @@ function render_leaflet_line(array $log, string $scope): string {
 function render_marker_popup(array $position): string {
   $rows = array(
     "Location" => sprintf("%f,%f", $position['ais']['lat']['value'], $position['ais']['lon']['value']),
-    "Arrival time" => (new \DateTimeImmutable($position['timestamp']))->format('H:i:s')
+    "Date/time" => (new \DateTimeImmutable($position['timestamp']))->format('H:i:s')
   );
   $retval = "<div style='display: flex; flex-direction: column; width: 200px; background: #e0e0e0;'>";
   foreach ($rows as $key => $value) {
@@ -220,58 +220,42 @@ function render_leaflet_marker(array $position, int $type): string {
  */
 function render_leaflet_markers(array $log, string $scope): string {
   $retval = "";
+  $processed_so_far = '00';
 
-  if (count($log) == 0) {
-    return "position log is empty";
-  }
-
-  $moored = array();
   foreach ($log as $day) {
     if (is_array($day)) {
-      $day_moored = array_values(array_filter($day, fn($item) => $item['ais']['status']['value'] == 5));
-      if (count($day_moored) > 0) {
-        $moored[] = $day_moored;
+      for ($i = 0; $i < count($day); $i++) {
+        if ($day[$i]['ais']['status']['value'] == 5) {
+          $position = $day[$i];
+          if (($i == 0) && (count($day) > 1)) $position['timestamp'] = $day[$i+1]['timestamp'];
+          $month = (new \DateTimeImmutable($position['timestamp']))->format('m');
+
+          switch ($scope) {
+            case 'day':
+              $retval .= render_leaflet_marker($position, ($i == 0) ? 1 : (($i == (count($log[0]) - 1)) ? 3 : 2));
+              break;
+            case 'month':
+              if ($i == 0) {
+                $retval .= render_leaflet_marker($position, ($i == 0) ? 1 : 2);
+              }
+              break;
+            case 'year':
+              if (($i == 0) && ($month != $processed_so_far)) {
+                $retval .= render_leaflet_marker($position, ($i == 0) ? 1 : 2);
+                $processed_so_far = $month;
+              }
+              break;
+            default:
+              return "scope is invalid";
+              break;
+          }
+        }
       }
     }
   }
-
-  if (count($moored) == 0) {
-    return "log contains no moored positions";
-  }
-
-  switch ($scope) {
-    case 'day':
-      for ($i = 0; $i < count($moored[0]); $i++) {
-        $position = $moored[0][$i];
-        $retval .= render_leaflet_marker($position, ($i == 0) ? 1 : (($i == (count($moored[0]) - 1)) ? 3 : 2));
-      }
-      break;
-    case 'month':
-      for ($i = 0; $i < count($moored); $i++) {
-        $position = $moored[$i][0];
-        $retval .= render_leaflet_marker($position, ($i == 0) ? 1 : 2);
-      }
-      $last_day = end($moored);
-      $position = end($last_day);
-      $retval .= render_leaflet_marker($position, 3);
-      break;
-    case 'year':
-      $processed_so_far = '00';
-      for ($i = 0; $i < count($moored); $i++) {
-        $position = $moored[$i][0];
-        $month = (new \DateTimeImmutable($position['timestamp']))->format('m');
-        if ($month != $processed_so_far) {
-          $retval .= render_leaflet_marker($position, ($i == 0) ? 1 : 2);
-          $processed_so_far = $month;
-        }
-      }
-      $last_day = end($moored);
-      $position = end($last_day);
-      $retval .= render_leaflet_marker($position, 3);
-      break;
-    default:
-      return "scope is invalid";
-  }
+  $last_day = end($log);
+  $position = end($last_day);
+  $retval .= render_leaflet_marker($position, 3);
   return $retval;
 }
 
