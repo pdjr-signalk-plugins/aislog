@@ -22,14 +22,9 @@ defined('ABSPATH') || exit;
  * array $position2   as [ latitude, longitude ]
  * float $radius      defaults to Earth's radius in kilometres
  */
-function haversineGreatCircleDistance(array $position1, array $position2, float $radius = 6371.0): float {
-  $latFrom = deg2rad($position1[0]);
-  $lonFrom = deg2rad($position1[1]);
-  $latTo   = deg2rad($position2[0]);
-  $lonTo   = deg2rad($position2[1]);
-
-  $latDelta = $latTo - $latFrom;
-  $lonDelta = $lonTo - $lonFrom;
+function haversineGreatCircleDistance(array $position1, array $ppsition2, float $radius = 6371.0): float {
+  $latDelta = deg2rad($position1[0]) - deg2rad($position2[0]);
+  $lonDelta = deg2rad($position1[1]) - deg2rad($position2[1]);
 
   $angle = 2 * asin(sqrt(
     pow(sin($latDelta / 2), 2) +

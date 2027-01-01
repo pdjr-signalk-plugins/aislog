@@ -17,6 +17,9 @@ use function PDJR\AisLog\render_zipped_json_helper;
 
 defined('ABSPATH') || exit;
 
+/** render_consumption_data *******************************************
+ * array $json  JSON encoded Victron VRM stats API
+ */
 function render_consumption_data(array $json): string {
   if (isset($json['totals']['kwh']) && is_numeric($json['totals']['kwh'])) {
     $retval = "<div style='display: flex; flex-direction: row; width: 100%;'>\n";
@@ -27,4 +30,6 @@ function render_consumption_data(array $json): string {
   return($retval);
 }
 
-add_shortcode('consumption', function($atts) { return render_zipped_json_helper($atts, 'consumption', __NAMESPACE__ . '\render_consumption_data'); });
+add_shortcode('consumption', function($atts) {
+  return render_zipped_json_helper($atts, 'consumption', __NAMESPACE__ . '\render_consumption_data');
+});

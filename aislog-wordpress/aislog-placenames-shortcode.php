@@ -19,21 +19,17 @@ use ZipArchive;
 defined('ABSPATH') || exit;
 
 // Address of the OpenStreetMap reverse lookup service.
-$nominatum_url = 'https://nominatim.openstreetmap.org/reverse?';
+$nominatum_url = 'https://nominatim.openstreetmap.org/reverse';
 // Address properties in the order in which they should be returned.
 $nominatum_address_properties = array('hamlet', 'village', 'town', 'suburb', 'city_district', 'municipality', 'city');
 
-/**********************************************************************
- * Perform a reverse location search using the OpenStreetMap Nominatum
- * service.
- * 
- * @param location - as [lat, lon] array
- * @param return - recovered location name or "lat, lon" if not found.
+/** nominatum_query ***************************************************
+ * array $position   as [latitude, longitude]
  */
-function nominatum_query($lat, $lon) {
+function nominatum_query(array $position): string {
   global $nominatum_url, $nominatum_address_properties;
   $retval = null;
-  $url = "{$nominatum_url}format=json&lat={$lat}&lon={$lon}";
+  $url = sprintf("%s?format=json&lat=%f&lon=%f", $nominatum_url, $position[0], $position[1]);
   $context = stream_context_create([ "http" => [ "method" => "GET", "header" => "User-Agent: aislog (aislog-user@pdjr.eu)\r\n" ] ]);
 
   $json_text = file_get_contents($url, false, $context);
@@ -48,34 +44,38 @@ function nominatum_query($lat, $lon) {
             if ($retval != null) break;
           }
         }
-      }
-    }
+      }    }
   }
   return($retval);
 }
 
-/**********************************************************************
- * Return a string containing the name returned by nominatum for the
- * first (start) position recorded in $log.
+/** get_start_place ***************************************************
+ * array $log     JSON encoded AIS log as $log[day][position]
+ * string $scope  the time interval of $log 'day', 'month' or 'year'
  */
-function get_start_place($log) {
+function get_start_place(array $log): string {
   $retval = false;
   $moored_log = array_values(array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); }));
-  if (count($moored_log) > 0) $retval = nominatum_query($moored_log[0]['ais']['lat']['value'], $moored_log[0]['ais']['lon']['value']);
+  if (count($moored_log) > 0) $retval = nominatum_query([$moored_log[0]['ais']['lat']['value'], $moored_log[0]['ais']['lon']['value']]);
   return($retval);
 }
 
-/**********************************************************************
- * Return a string containing the name returned by nominatum for the
- * last (stop) position recorded in $log.
+/** get_stop_place ****************************************************
+ * array $log     JSON encoded AIS log as $log[day][position]
+ * string $scope  the time interval of $log 'day', 'month' or 'year'
  */
-function get_stop_place($log) {
+function get_stop_place(array $log): string {
   $retval = false;
   $moored_log = array_values(array_filter($log, function($log_item) { return($log_item['ais']['status']['value'] == 5); }));
-  if (count($moored_log) > 0) $retval = nominatum_query($moored_log[count($moored_log)-1]['ais']['lat']['value'], $moored_log[count($moored_log)-1]['ais']['lon']['value']);
+  if (count($moored_log) > 0) $retval = nominatum_query([$moored_log[count($moored_log)-1]['ais']['lat']['value'], $moored_log[count($moored_log)-1]['ais']['lon']['value']]);
   return($retval);
 }
 
+/** render_placenames *************************************************
+ * array $log     JSON encoded AIS log as $log[day][position]
+ * string $scope  the time interval of $log 'day', 'month' or 'year'
+ * $zip           the zipped object from which $log derives
+ */
 function render_placenames(array $json, string $scope, $zip): string {
   $retval = "";
 
@@ -105,5 +105,6 @@ function render_placenames(array $json, string $scope, $zip): string {
   return($retval); 
 }
 
-add_shortcode('placenames', function($atts) { return render_zipped_ais_helper($atts, 'ais', __NAMESPACE__ . '\render_placenames'); });
-
+add_shortcode('placenames', function($atts) {
+  return render_zipped_ais_helper($atts, 'ais', __NAMESPACE__ . '\render_placenames');
+});

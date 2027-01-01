@@ -17,6 +17,9 @@ use function PDJR\AisLog\render_zipped_json_helper;
 
 defined('ABSPATH') || exit;
 
+/** render_tanks_data *************************************************
+ * array $json  JSON encoded data from Signal K tanks API
+ */
 function render_tanks_data(array $json): string {
   $retval = "";
 
@@ -37,4 +40,6 @@ function render_tanks_data(array $json): string {
   return $retval;
 }
 
-add_shortcode('tanks', function($atts) { return render_zipped_json_helper($atts, 'tanks', __NAMESPACE__ . '\render_tanks_data'); });
+add_shortcode('tanks', function($atts) {
+  return render_zipped_json_helper($atts, 'tanks', __NAMESPACE__ . '\render_tanks_data');
+});

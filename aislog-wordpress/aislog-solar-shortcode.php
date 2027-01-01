@@ -17,11 +17,9 @@ use function PDJR\AisLog\render_zipped_json_helper;
 
 defined('ABSPATH') || exit;
 
-/**********************************************************************
- * aislog-solar-shortcode.php (c) 2026 Paul Reeve
- * WordPress plugin implements [solar url='...'] shortcode.
+/** render_solar_data *************************************************
+ * array $json  JSON encoded data from Signal K electrical/solar API
  */
-
 function render_solar_data(array $json): string {
   $retval = "";
   $totalYield = 0;
@@ -49,5 +47,7 @@ function render_solar_data(array $json): string {
   return($retval);
 }
 
-add_shortcode('solar', function($atts) { return render_zipped_json_helper($atts, 'solar', __NAMESPACE__ . '\render_solar_data'); });
+add_shortcode('solar', function($atts) {
+  return render_zipped_json_helper($atts, 'solar', __NAMESPACE__ . '\render_solar_data');
+});
   
