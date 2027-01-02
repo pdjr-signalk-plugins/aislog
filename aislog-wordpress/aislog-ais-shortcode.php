@@ -23,12 +23,17 @@ defined('ABSPATH') || exit;
  * float $radius      defaults to Earth's radius in kilometres
  */
 function haversineGreatCircleDistance(array $position1, array $ppsition2, float $radius = 6371.0): float {
-  $latDelta = deg2rad($position1[0]) - deg2rad($position2[0]);
-  $lonDelta = deg2rad($position1[1]) - deg2rad($position2[1]);
+  $position1_lat = deg2rad($position1[0]);
+  $position1_lon = deg2rad($position1[1]);
+  $position2_lat = deg2rad($position2[0]);
+  $position2_lon = deg2rad($position2[1]);
+
+  $latDelta = $position1_lat - $position2_lat;
+  $lonDelta = $position1_lon - $position2_lon;
 
   $angle = 2 * asin(sqrt(
     pow(sin($latDelta / 2), 2) +
-    cos($latFrom) * cos($latTo) * pow(sin($lonDelta / 2), 2)
+    cos($position1_lat) * cos($position2_lat) * pow(sin($lonDelta / 2), 2)
   ));
 
   return $angle * $radius;
@@ -255,7 +260,7 @@ function render_leaflet_markers(array $log, string $scope): string {
   }
   $last_day = end($log);
   $position = end($last_day);
-  $retval .= render_leaflet_marker($position, 3);
+  $retval .= (is_array($position))?render_leaflet_marker($position, 3):"";
   return $retval;
 }
 

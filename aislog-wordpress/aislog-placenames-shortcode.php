@@ -78,6 +78,7 @@ function get_stop_place(array $log): string {
  */
 function render_placenames(array $json, string $scope, $zip): string {
   $retval = "";
+  $start = $stop = "";
 
   //$post = get_post(get_the_ID(), ARRAY_A);
   //$post['post_content'] = preg_replace('/<span hidden id="start\-location">.*<\/span>\n/', "", $post['post_content']);
