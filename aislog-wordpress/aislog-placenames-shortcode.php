@@ -91,7 +91,7 @@ function render_placenames(array $json, string $scope, $zip): string {
       if (count($json) == 1) {
         if (count($json[0]) > 1) $stop = get_stop_place($json[0]);
       } else {
-        $stop = get_stop_place($json[-1]);
+        $stop = get_stop_place($json[count($json)-1]);
       }
       if ($start) $zip->addFromString('start.txt', $start);
       if ($stop) $zip->addFromString('stop.txt', $stop);

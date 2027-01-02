@@ -22,7 +22,7 @@ defined('ABSPATH') || exit;
  * array $position2   as [ latitude, longitude ]
  * float $radius      defaults to Earth's radius in kilometres
  */
-function haversineGreatCircleDistance(array $position1, array $ppsition2, float $radius = 6371.0): float {
+function haversineGreatCircleDistance(array $position1, array $position2, float $radius = 6371.0): float {
   $position1_lat = deg2rad($position1[0]);
   $position1_lon = deg2rad($position1[1]);
   $position2_lat = deg2rad($position2[0]);
@@ -183,11 +183,22 @@ function render_leaflet_line(array $log, string $scope): string {
 /** render_marker_popup ***********************************************
  * array $position  JSON encoded AIS position
  */
-function render_marker_popup(array $position): string {
-  $rows = array(
-    "Location" => sprintf("%f,%f", $position['ais']['lat']['value'], $position['ais']['lon']['value']),
-    "Date/time" => (new \DateTimeImmutable($position['timestamp']))->format('H:i:s')
-  );
+function render_marker_popup(array $position, int $type, array $auxilliary_position): string {
+  $rows = array("Location" => sprintf("%0.4f,%0.4f", $position['ais']['lat']['value'], $position['ais']['lon']['value']));
+
+  switch ($type) {
+    case 1:
+      $rows['Departure time'] = (count($auxilliary_position) > 0)?((new \DateTimeImmutable($auxilliary_position['timestamp']))->format('H:i:s')):"--";
+      break;
+    case 2:
+      $rows['Arrival time'] = $arrival_time = (new \DateTimeImmutable($position['timestamp']))->format('H:i:s');
+      $rows['Departure time'] = (count($auxilliary_position) > 0)?((new \DateTimeImmutable($auxilliary_position['timestamp']))->format('H:i:s')):"--";
+      break;
+    case 3:
+      $rows['Arrival time'] = (new \DateTimeImmutable($position['timestamp']))->format('H:i:s');
+      break;
+  }
+
   $retval = "<div style='display: flex; flex-direction: column; width: 200px; background: #e0e0e0;'>";
   foreach ($rows as $key => $value) {
     $retval .= "<div style='display: flex; flex-direction: row; width: 100%;'>";
@@ -203,7 +214,7 @@ function render_marker_popup(array $position): string {
  * array $position  JSON encoded AIS position
  * int $type        1 = start, 2 = intermediate or 3 = end
  */
-function render_leaflet_marker(array $position, int $type): string {
+function render_leaflet_marker(array $position, int $type, array $subsequent_position = array()): string {
   $colors = array('', '#ffffff', '#7f7f7f', '#000000');
 
   if ($type < 1 || $type > 3) {
@@ -215,7 +226,7 @@ function render_leaflet_marker(array $position, int $type): string {
     $colors[$type],
     $position['ais']['lat']['value'],
     $position['ais']['lon']['value'],
-    render_marker_popup($position)
+    render_marker_popup($position, $type, $subsequent_position)
   );
 }
 
@@ -232,12 +243,12 @@ function render_leaflet_markers(array $log, string $scope): string {
       for ($i = 0; $i < count($day); $i++) {
         if ($day[$i]['ais']['status']['value'] == 5) {
           $position = $day[$i];
-          if (($i == 0) && (count($day) > 1)) $position['timestamp'] = $day[$i+1]['timestamp'];
           $month = (new \DateTimeImmutable($position['timestamp']))->format('m');
+          $subsequent_position = ($i < (count($day)-1))?$day[$i+1]:array();
 
           switch ($scope) {
             case 'day':
-              $retval .= render_leaflet_marker($position, ($i == 0) ? 1 : (($i == (count($log[0]) - 1)) ? 3 : 2));
+              $retval .= render_leaflet_marker($position, ($i == 0) ? 1 : (($i == (count($log[0]) - 1)) ? 3 : 2), $subsequent_position);
               break;
             case 'month':
               if ($i == 0) {
