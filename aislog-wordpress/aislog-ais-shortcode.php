@@ -183,16 +183,16 @@ function render_leaflet_line(array $log, string $scope): string {
 /** render_marker_popup ***********************************************
  * array $position  JSON encoded AIS position
  */
-function render_marker_popup(array $position, int $type, array $auxilliary_position): string {
+function render_marker_popup(array $position, int $type, array $adjacent_positions): string {
   $rows = array("Location" => sprintf("%0.4f,%0.4f", $position['ais']['lat']['value'], $position['ais']['lon']['value']));
 
   switch ($type) {
     case 1:
-      $rows['Departure time'] = (count($auxilliary_position) > 0)?((new \DateTimeImmutable($auxilliary_position['timestamp']))->format('H:i:s')):"--";
+      $rows['Departure time'] = (count($adjacent_positions[1]) > 0)?((new \DateTimeImmutable($adjacent_positions[1]['timestamp']))->format('H:i:s')):"--";
       break;
     case 2:
       $rows['Arrival time'] = $arrival_time = (new \DateTimeImmutable($position['timestamp']))->format('H:i:s');
-      $rows['Departure time'] = (count($auxilliary_position) > 0)?((new \DateTimeImmutable($auxilliary_position['timestamp']))->format('H:i:s')):"--";
+      $rows['Departure time'] = (count($adjacent_positions[1]) > 0)?((new \DateTimeImmutable($adjacent_positions[1]['timestamp']))->format('H:i:s')):"--";
       break;
     case 3:
       $rows['Arrival time'] = (new \DateTimeImmutable($position['timestamp']))->format('H:i:s');
@@ -214,7 +214,7 @@ function render_marker_popup(array $position, int $type, array $auxilliary_posit
  * array $position  JSON encoded AIS position
  * int $type        1 = start, 2 = intermediate or 3 = end
  */
-function render_leaflet_marker(array $position, int $type, array $subsequent_position = array()): string {
+function render_leaflet_marker(array $position, int $type, array $adjacent_positions = array()): string {
   $colors = array('', '#ffffff', '#7f7f7f', '#000000');
 
   if ($type < 1 || $type > 3) {
@@ -226,7 +226,7 @@ function render_leaflet_marker(array $position, int $type, array $subsequent_pos
     $colors[$type],
     $position['ais']['lat']['value'],
     $position['ais']['lon']['value'],
-    render_marker_popup($position, $type, $subsequent_position)
+    render_marker_popup($position, $type, $adjacent_positions)
   );
 }
 
@@ -236,23 +236,28 @@ function render_leaflet_marker(array $position, int $type, array $subsequent_pos
  */
 function render_leaflet_markers(array $log, string $scope): string {
   $retval = "";
+  $last_day = -1;
   $processed_so_far = '00';
 
-  foreach ($log as $day) {
-    if (is_array($day)) {
-      for ($i = 0; $i < count($day); $i++) {
-        if ($day[$i]['ais']['status']['value'] == 5) {
-          $position = $day[$i];
+  for ($day = 0; $day < count($log); $day++) {
+    if (is_array($log[$day])) {
+      for ($i = 0; $i < count($log[$day]); $i++) {
+        if ($log[$day][$i]['ais']['status']['value'] == 5) {
+          $position = $log[$day][$i];
           $month = (new \DateTimeImmutable($position['timestamp']))->format('m');
-          $subsequent_position = ($i < (count($day)-1))?$day[$i+1]:array();
+
+	  $previous_position = ($i < (count($log[$day])-1))?$log[$day][$i+1]:array();
+	  $subsequent_position = ($i < (count($log[$day])-1))?$log[$day][$i+1]:array();
+          $adjacent_positions = array($previous_position, $subsequent_position);
 
           switch ($scope) {
             case 'day':
-              $retval .= render_leaflet_marker($position, ($i == 0) ? 1 : (($i == (count($log[0]) - 1)) ? 3 : 2), $subsequent_position);
+              $retval .= render_leaflet_marker($position, ($i == 0) ? 1 : (($i == (count($log[$day][0]) - 1)) ? 3 : 2), $adjacent_positions);
               break;
             case 'month':
-              if ($i == 0) {
-                $retval .= render_leaflet_marker($position, ($i == 0) ? 1 : 2);
+              if (($last_day != $day) && ($i == 0)) {
+                $retval .= render_leaflet_marker($position, ($day == 0) ? 1 : (($day == (count($log)-1)) && ($i == (count($log[$day][0])-1))?3:2), $adjacent_positions);
+		$last_day = $day;
               }
               break;
             case 'year':
